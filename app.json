@@ -1,8 +1,8 @@
 {
-  "version": "2.13.33",
+  "version": "2.13.34",
   "notes": "",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.33/busbcn-web-2.13.33.zip",
-  "checksum": "fdad5b08c30eb74f00395aa8194cbeb7c7c1f86642a2a3394800d412028a970f",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.33/BusMet-v2.13.33.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.34/busbcn-web-2.13.34.zip",
+  "checksum": "81ab95489fc9a5388c18627de6ed291cdada4b132f600a0829326e64922798b8",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.34/BusMet-v2.13.34.apk"
 }
