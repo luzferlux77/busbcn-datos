@@ -91,4 +91,13 @@ jobs:
           path: site
 
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      # GitHub a veces no encuentra el paquete recién subido («No artifacts named github-pages»): ha pasado varias
+      # noches y la red se quedaba un día sin publicar. Se reintenta pasado un minuto.
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
