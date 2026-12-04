@@ -174,6 +174,42 @@ const MATCH_DIR = join(CACHE, 'matched');
 const matchStats = { ok: 0, kept: 0, queried: 0, partial: 0 };
 let lastQuery = 0;
 
+/**
+ * Camino por las calles (Valhalla, autobús) entre dos puntos, para el trozo que le falta al recorrido oficial hasta
+ * la primera o la última parada. Antes se unían con una recta que cruzaba manzanas (L46 en Cornellà: el recorrido
+ * oficial acaba 500 m antes de la última parada). Se guarda en la caché como los ajustes; null si no sale bien.
+ */
+async function gapPath(cacheKey, a, b) {
+  mkdirSync(MATCH_DIR, { recursive: true });
+  const file = join(MATCH_DIR, cacheKey.replace(/[^\w.-]/g, '_') + '.json');
+  const src = hashPts([a, b]);
+  let res = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  if (!res || res.src !== src) {
+    if (process.argv.includes('--no-match')) return null;
+    const wait = 1100 - (Date.now() - lastQuery); // máximo 1 consulta por segundo
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastQuery = Date.now();
+    try {
+      const r = await fetch(VALHALLA.replace(/\/trace_route$/, '/route'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'user-agent': 'BusBCN-build/1.0 (app personal; ajuste puntual de recorridos de bus)' },
+        body: JSON.stringify({ locations: [{ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] }], costing: 'bus', directions_type: 'none' }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const j = await r.json();
+      res = r.ok && j.trip ? { src, pts: j.trip.legs.flatMap((l) => decodePolyline6(l.shape)) } : { src, fail: j.error || r.status };
+    } catch {
+      return null; // sin respuesta: se reintenta en la próxima generación
+    }
+    writeFileSync(file, JSON.stringify(res));
+  }
+  if (!res.pts || res.pts.length < 2) return null;
+  // un rodeo absurdo (calle cortada, sentido único mal en el mapa) no sirve: mejor la recta
+  const straight = dist(a, b);
+  if (lineLen(res.pts) > Math.max(straight * 3, straight + 800)) return null;
+  return [a, ...res.pts, b];
+}
+
 function needsMatching(pts) {
   for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 120) return true;
   return false;
@@ -830,8 +866,10 @@ async function main() {
           if (railChain) pts = railChain.fixPts(pts);
           // el recorrido oficial a veces empieza o acaba antes de la primera o la última parada: se alarga hasta ellas
           const first = [stops.get(stopKeys[0]).lat, stops.get(stopKeys[0]).lon], last = [stops.get(stopKeys.at(-1)).lat, stops.get(stopKeys.at(-1)).lon];
-          if (dist(first, pts[0]) > 150 && distToLine(first, pts) > 150) pts = [first, ...pts];
-          if (dist(last, pts.at(-1)) > 150 && distToLine(last, pts) > 150) pts = [...pts, last];
+          // en los autobuses, por las calles (no con una recta que cruza manzanas)
+          const bus = feed.mode === 'bus';
+          if (dist(first, pts[0]) > 150 && distToLine(first, pts) > 150) pts = [...((bus && (await gapPath(`${feed.op}_${p.shape}_ini`, first, pts[0]))) || [first]), ...pts];
+          if (dist(last, pts.at(-1)) > 150 && distToLine(last, pts) > 150) pts = [...pts, ...((bus && (await gapPath(`${feed.op}_${p.shape}_fin`, pts.at(-1), last))) || [last])];
           poly = encodePolyline(simplify(pts, 0.00002));
         } else {
           poly = encodePolyline(railChain ? railChain.chain(stopKeys) : stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon]));
