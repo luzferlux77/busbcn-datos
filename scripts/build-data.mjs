@@ -210,6 +210,29 @@ async function gapPath(cacheKey, a, b) {
   return [a, ...res.pts, b];
 }
 
+/** el trozo de un trazado entre dos puntos (los más cercanos a cada uno), para rellenar donde no se encuentran vías */
+function shapeBetween(pts) {
+  const near = (p) => {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = dist(p, pts[i]);
+      if (d < bd) [bi, bd] = [i, d];
+    }
+    return bi;
+  };
+  return {
+    between(a, b) {
+      const i = near(a), j = near(b);
+      return i < j ? pts.slice(i + 1, j) : i > j ? pts.slice(j + 1, i).reverse() : [];
+    },
+    /** ¿ningún punto del camino se aleja más de `max` metros del trazado entre a y b? */
+    fits(a, b, path, max = 200) {
+      const ref = [a, ...this.between(a, b), b];
+      return path.every((q) => distToLine(q, ref) <= max);
+    },
+  };
+}
+
 function needsMatching(pts) {
   for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 120) return true;
   return false;
@@ -852,9 +875,19 @@ async function main() {
         if (stopKeys.length < 2) continue;
         let poly = '';
         const sh = feed.shapes.get(p.shape);
-        const onTracks = feed.op === 'renfe' && railNet ? railNet.follow(stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon]), railChain) : null;
+        // por las vías reales (OpenStreetMap): Rodalies y FGC por las de tren, el metro por las suyas y el TRAM por
+        // las de tranvía. Los trazados oficiales de FGC, metro y TRAM tienen tramos de estación a estación en línea
+        // recta (L8 entre Almeda y Av. Carrilet, T1 en Cornellà, L1 en l'Hospitalet): cruzaban manzanas y las líneas
+        // que comparten vía se dibujaban separadas. Si no se encuentra camino por las vías, el oficial
+        const stPts = stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon]);
+        const lmode = lines[lineIdx.get(P + routeId)]?.mode ?? feed.mode;
+        const graphs = !railNet ? [] : feed.op === 'renfe' ? [railNet.rail] : feed.op === 'fgc' ? [railNet.rail, railNet.subway] : lmode === 'metro' ? [railNet.subway] : lmode === 'tram' ? [railNet.tram] : [];
+        // donde no haya vía, el trozo del trazado oficial entre esas dos estaciones (o, sin él, por estaciones)
+        const shapeFallback = sh && feed.op !== 'renfe' ? shapeBetween(sh.slice().sort((a, b) => a[0] - b[0]).map(([, la, lo]) => [la, lo])) : railChain;
+        const [trackNet, ...alts] = graphs;
+        const onTracks = trackNet ? trackNet.follow(stPts, shapeFallback, alts) : null;
         if (onTracks) {
-          poly = encodePolyline(railNet.despike(simplify(onTracks, 0.00005), stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon])));
+          poly = encodePolyline(trackNet.despike(simplify(onTracks, 0.00005), stPts));
         } else if (sh) {
           sh.sort((a, b) => a[0] - b[0]);
           let pts = sh.map(([, la, lo]) => [la, lo]);
@@ -1145,6 +1178,9 @@ main().catch((e) => { console.error(e); process.exit(1); });
 
 // ---------- vías de tren reales (OpenStreetMap) ----------
 const RAIL_OSM_QUERY = `[out:json][timeout:240];way["railway"="rail"][!"service"](${RAIL_AREA.join(',')});out geom qt;`;
+// metro, tranvía y vías de ancho métrico (FGC Llobregat-Anoia), solo en el área de Barcelona: consulta pequeña
+// aparte (junto con las de toda Catalunya, los servidores no la terminaban)
+const CITY_RAIL_QUERY = `[out:json][timeout:180];way["railway"~"^(narrow_gauge|subway|tram|light_rail)$"][!"service"](${METRO_AREA.join(',')});out geom qt;`;
 
 /** red de vías de Catalunya: se descarga como mucho cada 60 días (casi no cambia); si no, la de la caché o la copia */
 async function loadRailNet() {
@@ -1161,7 +1197,7 @@ async function loadRailNet() {
         const raw = await r.json();
         const ways = raw.elements.filter((e) => e.type === 'way' && e.geometry).map((w) => w.geometry.flatMap((g) => [Math.round(g.lat * 1e6), Math.round(g.lon * 1e6)]));
         if (ways.length < 500) throw new Error('incompleto');
-        data = { generated: new Date().toISOString(), ways };
+        data = { ...(data ?? {}), generated: new Date().toISOString(), ways };
         writeFileSync(cacheFile, JSON.stringify(data));
         break;
       } catch (e) {
@@ -1177,11 +1213,37 @@ async function loadRailNet() {
     console.warn('   Sin vías de tren: Rodalies se dibuja por estaciones');
     return null;
   }
-  return railGraph(data.ways);
+  // metro, tranvía y ancho métrico: también como mucho cada 60 días; sin ellos, el trazado oficial
+  const cityOld = !data.city || Date.now() - Date.parse(data.city.generated || 0) > 60 * 864e5;
+  if (cityOld) {
+    for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']) {
+      try {
+        console.log('Descargando las vías de metro y tranvía de', url);
+        const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(CITY_RAIL_QUERY), headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'BusMet/2 (datos abiertos)' }, signal: AbortSignal.timeout(200000) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const raw = await r.json();
+        const els = raw.elements.filter((e) => e.type === 'way' && e.geometry);
+        const geom = (w) => w.geometry.flatMap((g) => [Math.round(g.lat * 1e6), Math.round(g.lon * 1e6)]);
+        const kind = (e) => e.tags?.railway;
+        const city = { generated: new Date().toISOString(), narrow: els.filter((e) => kind(e) === 'narrow_gauge').map(geom), subway: els.filter((e) => kind(e) === 'subway').map(geom), tram: els.filter((e) => ['tram', 'light_rail'].includes(kind(e))).map(geom) };
+        if (city.subway.length < 50 || city.tram.length < 20) throw new Error('incompleto');
+        data = { ...data, city };
+        writeFileSync(cacheFile, JSON.stringify(data));
+        break;
+      } catch (e) {
+        console.warn('   ', e.message);
+      }
+    }
+  }
+  return {
+    rail: railGraph([...data.ways, ...(data.city?.narrow ?? [])], 'tren'),
+    subway: data.city?.subway?.length ? railGraph(data.city.subway, 'metro') : null,
+    tram: data.city?.tram?.length ? railGraph(data.city.tram, 'tranvía') : null,
+  };
 }
 
 /** grafo de las vías: nodos = puntos de las vías (los compartidos unen las vías entre sí) */
-function railGraph(ways) {
+function railGraph(ways, label = 'tren') {
   const id = new Map();
   const lat = [], lon = [], adj = [];
   const node = (la, lo) => {
@@ -1298,27 +1360,40 @@ function railGraph(ways) {
     return { pts: out.map((i) => [lat[i], lon[i]]), len: g.get(t) };
   };
   const memo = new Map();
-  /** recorrido por las vías de una secuencia de estaciones; cada tramo que no se pueda, por estaciones intermedias */
-  const follow = (stations, fallback) => {
+  /** el camino por estas vías entre dos estaciones seguidas (o null) */
+  const segment = (a, b) => {
+    const key = a.join() + '>' + b.join();
+    let seg = memo.get(key);
+    if (seg === undefined) {
+      seg = null;
+      const sa = snap(a), sb = snap(b);
+      const straight = dist(a, b);
+      if (sa >= 0 && sb >= 0 && sa !== sb) {
+        const r = route(sa, sb);
+        // por la vía, sin rodeos absurdos (un tren no da la vuelta por otra línea)
+        if (r && r.len <= straight * 1.6 + 1500) seg = r.pts;
+        if (process.env.DBG_RAIL && !seg) console.log('DBG', label, a.join(), b.join(), r ? `largo ${Math.round(r.len)} vs ${Math.round(straight)}` : 'sin camino');
+      } else if (process.env.DBG_RAIL) console.log('DBG', label, a.join(), b.join(), `snap ${sa} ${sb}`);
+      memo.set(key, seg);
+    }
+    return seg;
+  };
+  /** recorrido por las vías de una secuencia de estaciones; cada tramo que no se encuentre en estas vías se busca
+   *  en las de `alts` (FGC: por Barcelona y l'Hospitalet sus túneles están marcados como de metro en OpenStreetMap)
+   *  y, si tampoco, el trozo de `fallback` */
+  const follow = (stations, fallback, alts = []) => {
     // solo puntos de la vía: el punto exacto de la estación a veces queda a decenas de metros de las vías
     // principales (Sants, Plaça de Catalunya…) y, si se añadía, la línea hacía un pico hasta él y volvía
     const out = [];
     let onRail = 0;
     for (let i = 1; i < stations.length; i++) {
       const a = stations[i - 1], b = stations[i];
-      const key = a.join() + '>' + b.join();
-      let seg = memo.get(key);
-      if (seg === undefined) {
-        seg = null;
-        const sa = snap(a), sb = snap(b);
-        const straight = dist(a, b);
-        if (sa >= 0 && sb >= 0 && sa !== sb) {
-          const r = route(sa, sb);
-          // por la vía, sin rodeos absurdos (un tren no da la vuelta por otra línea)
-          if (r && r.len <= straight * 1.6 + 1500) seg = r.pts;
-        }
-        memo.set(key, seg);
-      }
+      // el camino por las vías no puede alejarse del trazado oficial: la estación puede quedar junto a la vía de
+      // otra línea (en Plaça de Sants, la L5 se enganchaba a la de la L1 y daba la vuelta por Hostafrancs)
+      const fits = (seg) => seg && (!fallback?.fits || fallback.fits(a, b, seg));
+      let seg = segment(a, b);
+      if (!fits(seg)) seg = null;
+      for (const g of alts) if (!seg && g) seg = fits(g.segment(a, b)) ? g.segment(a, b) : null;
       if (seg) {
         const last = out[out.length - 1];
         out.push(...(last && last[0] === seg[0][0] && last[1] === seg[0][1] ? seg.slice(1) : seg));
@@ -1368,6 +1443,6 @@ function railGraph(ways) {
     }
     return P;
   };
-  console.log(`Vías de tren: ${lat.length} puntos`);
-  return { follow, despike };
+  console.log(`Vías de ${label}: ${lat.length} puntos`);
+  return { follow, despike, segment };
 }
