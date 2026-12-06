@@ -233,6 +233,61 @@ function shapeBetween(pts) {
   };
 }
 
+/** horas de un viaje en sus paradas del área: [[clave de parada, segundos]]; las que no publican hora (TMB solo da
+ *  la de algunas paradas) se interpolan según la distancia entre las que sí la tienen */
+function tripStopTimesOf(feed, tripId, keyOf, stopLL) {
+  const raw = feed.tripTimes.get(tripId);
+  if (!raw?.length) return null;
+  const list = raw.map(([, id, secs]) => [keyOf(feed, id), secs, id]).filter(([k]) => k);
+  if (list.length < 2) return null;
+  const cum = [0];
+  for (let i = 1; i < list.length; i++) cum.push(cum[i - 1] + dist(stopLL(feed, list[i - 1][2]), stopLL(feed, list[i][2])));
+  const known = list.map(([, s]) => s >= 0);
+  if (!known.some(Boolean)) return null;
+  for (let i = 0; i < list.length; i++) {
+    if (known[i]) continue;
+    let a = i - 1, b = i + 1;
+    while (a >= 0 && !known[a]) a--;
+    while (b < list.length && !known[b]) b++;
+    if (a >= 0 && b < list.length) list[i][1] = list[a][1] + ((list[b][1] - list[a][1]) * (cum[i] - cum[a])) / Math.max(1, cum[b] - cum[a]);
+    else if (a >= 0) list[i][1] = list[a][1] + ((cum[i] - cum[a]) / 200) * 60; // ~200 m/min
+    else list[i][1] = list[b][1] - ((cum[b] - cum[i]) / 200) * 60;
+  }
+  return list.map(([k, s]) => [k, s]);
+}
+
+/** encaja las paradas de un viaje en las de un recorrido, en orden y con el máximo de paradas en común (subsecuencia
+ *  común más larga): segundos en cada parada del recorrido o null. Un encaje «voraz» fallaba en las circulares (un
+ *  viaje del 446 que empieza a mitad del círculo se quedaba con una sola parada) */
+function matchTrip(patStops, tt) {
+  const P = patStops.length, T = tt.length;
+  const L = Array.from({ length: P + 1 }, () => new Uint16Array(T + 1));
+  for (let j = P - 1; j >= 0; j--)
+    for (let k = T - 1; k >= 0; k--) L[j][k] = patStops[j] === tt[k][0] ? L[j + 1][k + 1] + 1 : Math.max(L[j + 1][k], L[j][k + 1]);
+  const secs = new Array(P).fill(null);
+  let j = 0, k = 0;
+  while (j < P && k < T) {
+    if (patStops[j] === tt[k][0] && L[j][k] === L[j + 1][k + 1] + 1) {
+      secs[j] = tt[k][1];
+      j++;
+      k++;
+    } else if (L[j + 1][k] >= L[j][k + 1]) j++;
+    else k++;
+  }
+  return { secs, n: L[0][0] };
+}
+
+/** perfil (minutos desde la salida, null = no para) → diferencias entre paradas atendidas */
+function encodeProfile(prof) {
+  let prev = null;
+  return prof.map((x) => {
+    if (x === null) return null;
+    const d = prev === null ? x : x - prev;
+    prev = x;
+    return d;
+  });
+}
+
 function needsMatching(pts) {
   for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 120) return true;
   return false;
@@ -497,6 +552,7 @@ function processFeed(zip, op, opt = {}) {
   const stopRoutes = new Map(); // stop_id -> Set(route_id)
   const patternStops = new Map(); // key -> [stop_id...]
   const tripAll = sig ? new Map() : null; // trip_id -> todas sus paradas (también fuera del área)
+  const tripTimes = new Map(); // trip_id -> [secuencia, stop_id, segundos (-1 si no la publican)] dentro del área
   for (const st of rows(zip, 'stop_times.txt', pre.stop_times)) {
     const key = trips.get(st.trip_id);
     if (!key) continue;
@@ -508,6 +564,9 @@ function processFeed(zip, op, opt = {}) {
       a.push([seq, st.stop_id, secs]);
     }
     if (stopsById.get(st.stop_id)?.out) continue; // fuera del área metropolitana
+    let tt = tripTimes.get(st.trip_id);
+    if (!tt) tripTimes.set(st.trip_id, (tt = []));
+    tt.push([seq, st.stop_id, secs]);
     const route = key.slice(0, key.indexOf('|'));
     let set = stopRoutes.get(st.stop_id);
     if (!set) stopRoutes.set(st.stop_id, (set = new Set()));
@@ -518,6 +577,23 @@ function processFeed(zip, op, opt = {}) {
       let arr = patternStops.get(key);
       if (!arr) patternStops.set(key, (arr = []));
       arr.push([seq, st.stop_id, secs]);
+    }
+  }
+
+  // recorrido de cada patrón: el de su viaje con más paradas (antes, el primero que aparecía en el GTFS; en el 54 de
+  // TMB era un viaje de 2 paradas y el sentido «Estació del Nord» se quedaba sin el resto)
+  if (!tripAll) {
+    const longest = new Map(); // patrón → viaje más largo
+    for (const [tid, key] of trips) {
+      const n = tripTimes.get(tid)?.length ?? 0;
+      const cur = longest.get(key);
+      if (!cur || n > cur[1]) longest.set(key, [tid, n]);
+    }
+    for (const [key, [tid]] of longest) {
+      const pc = patternCount.get(key);
+      if (!pc || pc.trip === tid) continue;
+      pc.trip = tid;
+      patternStops.set(key, tripTimes.get(tid).map((x) => [...x]));
     }
   }
 
@@ -598,7 +674,8 @@ function processFeed(zip, op, opt = {}) {
     if (!freq.has(r.trip_id)) freq.set(r.trip_id, []);
     freq.get(r.trip_id).push([gtfsSecs(r.start_time), gtfsSecs(r.end_time), +r.headway_secs]);
   }
-  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, stopsById, trips, tripSvc, tripStart, freq, patternCount, patternStops, stopRoutes, shapes, svcMasks: serviceMasks(zip, CAL) };
+  for (const tt of tripTimes.values()) tt.sort((a, b) => a[0] - b[0]);
+  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, stopsById, trips, tripSvc, tripStart, tripTimes, freq, patternCount, patternStops, stopRoutes, shapes, svcMasks: serviceMasks(zip, CAL) };
 }
 
 const CAL = calendarWindow();
@@ -713,6 +790,7 @@ async function main() {
     if (feed.mode !== 'bus') return null;
     return stops.has(`${feed.op}-${s.code}`) ? `${feed.op}-${s.code}` : null;
   };
+  const tripStopTimes = (feed, tripId) => tripStopTimesOf(feed, tripId, stopIdToKey, (f, id) => [f.stopsById.get(id).lat, f.stopsById.get(id).lon]);
 
   /**
    * Trazado de un tren sin «shape»: entre dos estaciones seguidas de su recorrido, si otros trenes de la misma red
@@ -848,8 +926,10 @@ async function main() {
         // variante con muy pocos viajes: se descarta, salvo que pase por paradas que no cubre ningún otro recorrido
         // (el cementerio, la universidad…: si no, esas paradas no tenían ninguna línea para el planificador)
         if (!isMain && !feed.sig && p.n / totalByDir[p.dir] < 0.05) {
-          const covered = new Set(out.flatMap((o) => o.s));
-          if (seq.every(([, id]) => { const k = stopIdToKey(feed, id); return !k || covered.has(k); })) continue;
+          // solo si sus paradas, en el mismo orden, están enteras en otro recorrido (sus viajes se apuntan allí): si
+          // solo estaban repartidas entre varios (el desvío del 510 por 7 paradas), sus salidas se perdían
+          const ks = seq.map(([, id]) => stopIdToKey(feed, id)).filter(Boolean);
+          if (out.some((o) => matchTrip(o.s, ks.map((k) => [k, 0])).n === ks.length)) continue;
         }
         const withKeys = seq.map(([, id, secs]) => [stopIdToKey(feed, id), secs]).filter(([k]) => k);
         const stopKeys = withKeys.map(([k]) => k);
@@ -912,7 +992,6 @@ async function main() {
         out.push({ d: p.dir, h: p.head, m: isMain ? 1 : 0, n: p.n, s: stopKeys, p: poly, o: offsets });
       }
       const li = lineIdx.get(P + routeId);
-      lines[li].heads = out.map((o) => o.h);
       if (feed.mode !== 'bus') {
         // red completa: recorridos principales y, en los trenes, también los ramales con estaciones propias
         const covered = new Set();
@@ -922,31 +1001,89 @@ async function main() {
           o.s.forEach((k) => covered.add(k));
         }
       }
-      // horarios: salidas de cada viaje agrupadas por servicio (minutos, en diferencias) y días activos
+      // horarios: cada viaje con SUS horas en cada parada (antes todos con las del viaje tipo `o`: en hora punta un
+      // bus llegaba hasta 40 minutos más tarde de lo que se enseñaba). Los viajes que recorren las paradas igual
+      // comparten «perfil» (`q`); cada viaje dice cuál usa (`tq`). Salidas agrupadas por servicio (`t`)
       const svcIdx = new Map();
       const byPat = out.map(() => new Map());
+      const profIdx = out.map(() => new Map()); // perfil (texto) → [índice provisional, nº de viajes, perfil]
+      const extraIdx = new Map(); // paradas de una variante añadida → su índice
+      const tripPat = new Map(); // viaje → recorrido al que se ha apuntado
       for (const [tripId, key] of feed.trips) {
         if (!key.startsWith(routeId + '|')) continue;
         const sid = feed.tripSvc.get(tripId);
-        const start = feed.tripStart.get(tripId);
-        if (!sid || !start || !feed.svcMasks.has(sid)) continue;
+        if (!sid || !feed.svcMasks.has(sid)) continue;
+        const tt = tripStopTimes(feed, tripId);
+        if (!tt) continue;
+        // su recorrido; si es una variante descartada (o no encaja del todo), el que atiende más de sus paradas
         let pi = keyToIdx.get(key);
-        if (pi === undefined) pi = out.findIndex((o) => o.d === +key.split('|')[1]);
-        if (pi < 0) continue;
+        let best = pi === undefined ? null : matchTrip(out[pi].s, tt);
+        if (!best || best.n < tt.length) {
+          const dir = +key.split('|')[1];
+          out.forEach((o, j) => {
+            if (j === pi) return;
+            const m = matchTrip(o.s, tt);
+            if (!best || m.n > best.n || (m.n === best.n && o.d === dir && out[pi]?.d !== dir)) [best, pi] = [m, j];
+          });
+        }
+        if (pi === undefined || !best || best.n < 2) continue;
+        // ninguno tiene todas sus paradas (mismo código de recorrido en el GTFS pero otra parada, como en el 447 de
+        // AMB): variante propia, con el trazado del más parecido. Si no, esas salidas no salían en la app
+        if (best.n < tt.length) {
+          const sig = tt.map(([k]) => k).join();
+          let xi = extraIdx.get(sig);
+          if (xi === undefined) {
+            const base = out[pi];
+            xi = out.length;
+            extraIdx.set(sig, xi);
+            out.push({ d: base.d, h: key.split('|')[3] || base.h, m: 0, n: 0, s: tt.map(([k]) => k), p: base.p, o: tt.map(([, x]) => Math.round((x - tt[0][1]) / 60)) });
+            byPat.push(new Map());
+            profIdx.push(new Map());
+          }
+          pi = xi;
+          best = matchTrip(out[pi].s, tt);
+          out[pi].n++;
+        }
+        tripPat.set(tripId, pi);
         if (!svcIdx.has(sid)) svcIdx.set(sid, svcIdx.size);
         const si = svcIdx.get(sid);
         if (!byPat[pi].has(si)) byPat[pi].set(si, []);
+        // con frecuencias, el viaje es una plantilla que se repite cada X segundos desde su primera parada
+        const firstSecs = feed.tripStart.get(tripId)?.[1] ?? tt[0][1];
         const fq = feed.freq.get(tripId);
-        if (fq) for (const [a, b, h] of fq) for (let t = a; t < b && h > 0; t += h) byPat[pi].get(si).push([Math.round(t / 60), '']);
-        else byPat[pi].get(si).push([Math.round(start[1] / 60), tripId]);
+        const shifts = fq ? fq.flatMap(([a, b, h]) => { const l = []; for (let t = a; t < b && h > 0; t += h) l.push(t - firstSecs); return l; }) : [0];
+        for (const shift of shifts) {
+          const mins = best.secs.map((x) => (x === null ? null : Math.round((x + shift) / 60)));
+          const start = mins.find((x) => x !== null);
+          const prof = mins.map((x) => (x === null ? null : x - start));
+          const pk = prof.join();
+          let pr = profIdx[pi].get(pk);
+          if (!pr) profIdx[pi].set(pk, (pr = [profIdx[pi].size, 0, prof]));
+          pr[1]++;
+          byPat[pi].get(si).push([start, fq ? '' : tripId, pr[0]]);
+        }
       }
       out.forEach((o, pi) => {
-        const groups = [...byPat[pi]].map(([si, trips]) => [si, trips.sort((a, b) => a[0] - b[0])]);
+        // perfiles: el más usado primero (el 0, el que se toma si no se dice otro)
+        const profs = [...profIdx[pi].values()].sort((a, b) => b[1] - a[1]);
+        const remap = new Map(profs.map(([i], k) => [i, k]));
+        const groups = [...byPat[pi]].map(([si, trips]) => [si, trips.sort((a, b) => a[0] - b[0] || remap.get(a[2]) - remap.get(b[2]))]);
         o.t = groups.map(([si, trips]) => [si, ...trips.map(([m], i) => (i ? m - trips[i - 1][0] : m))]);
+        if (profs.length) {
+          // viaje tipo para dibujar y estimar posiciones: el perfil completo más usado
+          const full = profs.find(([, , p]) => p.every((x) => x !== null));
+          if (full && full[2][0] === 0) o.o = full[2];
+          // con un solo perfil igual a `o`, no hace falta guardarlo
+          if (profs.length > 1 || profs[0][2].join() !== o.o.join()) {
+            o.q = profs.map(([, , p]) => encodeProfile(p));
+            if (profs.length > 1) o.tq = groups.map(([, trips]) => trips.map(([, , i]) => remap.get(i)));
+          }
+        }
         // FGC: identificador de cada viaje (última parte del trip_id), para quitar los cancelados en tiempo real
         // Rodalies: el número de tren («5181S25510R2S» → 25510), para emparejarlo con el mismo tren en directo
         if (feed.tripIds) o.ti = groups.map(([, trips]) => trips.map(([, id]) => (feed.op === 'renfe' ? (String(id).trim().match(/^\d{4}[A-Z](\d+)/)?.[1] ?? '') : id.split('|').pop())));
       });
+      lines[li].heads = out.map((o) => o.h); // después de los horarios: pueden haberse añadido variantes
       const lineJson = JSON.stringify({ id: P + routeId, patterns: out, cal: { base: CAL.base, svc: [...svcIdx.keys()].map((sid) => feed.svcMasks.get(sid)) } });
       const lineName = `${P.replace(':', '_')}${routeId.replace(/[^\w.-]/g, '_')}.json`;
       writeFileSync(join(OUT, 'lines', lineName), lineJson);
@@ -956,7 +1093,7 @@ async function main() {
         // mapear cada trip_id (sin el último segmento) a su patrón
         for (const [tripId, key] of feed.trips) {
           if (!key.startsWith(routeId + '|')) continue;
-          let pi = keyToIdx.get(key);
+          let pi = tripPat.get(tripId) ?? keyToIdx.get(key);
           if (pi === undefined) {
             // variante descartada: usar la principal del mismo sentido
             const dir = +key.split('|')[1];
