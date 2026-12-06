@@ -60,9 +60,20 @@ jobs:
           CACHE_DIR: cache
         run: node scripts/build-data.mjs --fresh
 
+      # cada salida y llegada de los horarios generados se compara con la de los GTFS oficiales, parada a parada,
+      # con el mismo motor que usa la app: si algo no cuadra, no se publica la red nueva
+      - name: Comprobar los horarios contra los GTFS oficiales
+        id: check
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          CACHE_DIR: cache
+        run: node scripts/check-horarios.mjs --data=site/data --max=0
+
       - name: Si no se ha podido generar, se mantiene la red publicada
-        if: steps.build.outcome != 'success'
+        if: steps.build.outcome != 'success' || steps.check.outcome == 'failure'
         run: |
+          rm -rf site/data
           mkdir -p site/data/lines
           base=https://luzferlux77.github.io/busbcn-datos/data
           curl -sfL -o site/data/network.json $base/network.json
@@ -73,7 +84,7 @@ jobs:
           echo "::warning::No se pudo regenerar la red; se publica la anterior con la versión nueva de la app"
 
       - name: Guardar la caché de recorridos ajustados a calles
-        if: steps.build.outcome == 'success'
+        if: steps.build.outcome == 'success' && steps.check.outcome == 'success'
         run: |
           git config user.name "busbcn-bot"
           git config user.email "busbcn-bot@users.noreply.github.com"
@@ -101,3 +112,10 @@ jobs:
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
+
+      # la red anterior ya está publicada, pero la ejecución acaba en error para que GitHub avise por correo
+      - name: Avisar si los horarios no cuadraban
+        if: steps.check.outcome == 'failure'
+        run: |
+          echo "::error::Los horarios generados no coinciden con los GTFS oficiales; se ha mantenido la red anterior"
+          exit 1

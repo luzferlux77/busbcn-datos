@@ -238,7 +238,7 @@ function shapeBetween(pts) {
 function tripStopTimesOf(feed, tripId, keyOf, stopLL) {
   const raw = feed.tripTimes.get(tripId);
   if (!raw?.length) return null;
-  const list = raw.map(([, id, secs]) => [keyOf(feed, id), secs, id]).filter(([k]) => k);
+  const list = raw.map(([, id, secs, arr, fl]) => [keyOf(feed, id), secs, id, arr, fl ?? 0]).filter(([k]) => k);
   if (list.length < 2) return null;
   const cum = [0];
   for (let i = 1; i < list.length; i++) cum.push(cum[i - 1] + dist(stopLL(feed, list[i - 1][2]), stopLL(feed, list[i][2])));
@@ -253,7 +253,8 @@ function tripStopTimesOf(feed, tripId, keyOf, stopLL) {
     else if (a >= 0) list[i][1] = list[a][1] + ((cum[i] - cum[a]) / 200) * 60; // ~200 m/min
     else list[i][1] = list[b][1] - ((cum[b] - cum[i]) / 200) * 60;
   }
-  return list.map(([k, s]) => [k, s]);
+  // [parada, salida, llegada, prohibido subir/bajar]; sin llegada publicada (o interpolada), la de salida
+  return list.map(([k, s, , a, fl]) => [k, s, a >= 0 && a <= s ? a : s, fl]);
 }
 
 /** encaja las paradas de un viaje en las de un recorrido, en orden y con el máximo de paradas en común (subsecuencia
@@ -264,17 +265,19 @@ function matchTrip(patStops, tt) {
   const L = Array.from({ length: P + 1 }, () => new Uint16Array(T + 1));
   for (let j = P - 1; j >= 0; j--)
     for (let k = T - 1; k >= 0; k--) L[j][k] = patStops[j] === tt[k][0] ? L[j + 1][k + 1] + 1 : Math.max(L[j + 1][k], L[j][k + 1]);
-  const secs = new Array(P).fill(null);
+  const secs = new Array(P).fill(null), arrs = new Array(P).fill(null), flags = new Array(P).fill(0);
   let j = 0, k = 0;
   while (j < P && k < T) {
     if (patStops[j] === tt[k][0] && L[j][k] === L[j + 1][k + 1] + 1) {
       secs[j] = tt[k][1];
+      arrs[j] = tt[k][2] ?? tt[k][1];
+      flags[j] = tt[k][3] ?? 0;
       j++;
       k++;
     } else if (L[j + 1][k] >= L[j][k + 1]) j++;
     else k++;
   }
-  return { secs, n: L[0][0] };
+  return { secs, arrs, flags, n: L[0][0] };
 }
 
 /** perfil (minutos desde la salida, null = no para) → diferencias entre paradas atendidas */
@@ -566,7 +569,10 @@ function processFeed(zip, op, opt = {}) {
     if (stopsById.get(st.stop_id)?.out) continue; // fuera del área metropolitana
     let tt = tripTimes.get(st.trip_id);
     if (!tt) tripTimes.set(st.trip_id, (tt = []));
-    tt.push([seq, st.stop_id, secs]);
+    // llegada (los trenes esperan en algunas estaciones) y si se puede subir (1) o bajar (2): 1 = no
+    const arr = gtfsSecs(st.arrival_time || st.departure_time);
+    const noOn = st.pickup_type === '1' ? 1 : 0, noOff = st.drop_off_type === '1' ? 2 : 0;
+    tt.push([seq, st.stop_id, secs, arr, noOn | noOff]);
     const route = key.slice(0, key.indexOf('|'));
     let set = stopRoutes.get(st.stop_id);
     if (!set) stopRoutes.set(st.stop_id, (set = new Set()));
@@ -675,7 +681,12 @@ function processFeed(zip, op, opt = {}) {
     freq.get(r.trip_id).push([gtfsSecs(r.start_time), gtfsSecs(r.end_time), +r.headway_secs]);
   }
   for (const tt of tripTimes.values()) tt.sort((a, b) => a[0] - b[0]);
-  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, stopsById, trips, tripSvc, tripStart, tripTimes, freq, patternCount, patternStops, stopRoutes, shapes, svcMasks: serviceMasks(zip, CAL) };
+  // transbordos con tiempo mínimo oficial entre dos andenes (TMB: los del metro). Los de Renfe van por línea y
+  // núcleo (no los de Rodalies de Catalunya) y los de AMB no traen tiempo: no se usan.
+  const transfers = [...rows(zip, 'transfers.txt')]
+    .filter((t) => t.transfer_type === '2' && +t.min_transfer_time >= 0 && t.min_transfer_time !== '' && !t.from_route_id && !t.to_route_id && !t.from_trip_id && !t.to_trip_id)
+    .map((t) => [t.from_stop_id, t.to_stop_id, +t.min_transfer_time]);
+  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, stopsById, trips, tripSvc, tripStart, tripTimes, freq, patternCount, patternStops, stopRoutes, shapes, transfers, svcMasks: serviceMasks(zip, CAL) };
 }
 
 const CAL = calendarWindow();
@@ -790,6 +801,26 @@ async function main() {
     if (feed.mode !== 'bus') return null;
     return stops.has(`${feed.op}-${s.code}`) ? `${feed.op}-${s.code}` : null;
   };
+  // tiempos de transbordo oficiales dentro de una misma parada de la app (estación de metro): [parada, línea de
+  // llegada, línea de salida, segundos]. El planificador los usa en lugar del margen general de 3,5 min (en Paral·lel
+  // L2↔L3 se cambia de andén en 15 s; en Passeig de Gràcia L3→L2 hacen falta 5 min).
+  const xfer = [];
+  {
+    const seen = new Set();
+    for (const feed of FEEDS)
+      for (const [a, b, sec] of feed.transfers ?? []) {
+        const ka = stopIdToKey(feed, a), kb = stopIdToKey(feed, b);
+        if (!ka || ka !== kb) continue; // entre paradas distintas ya están los caminos a pie
+        for (const ra of feed.stopRoutes.get(a) ?? [])
+          for (const rb of feed.stopRoutes.get(b) ?? []) {
+            const la = lineIdx.get(feed.P + ra), lb = lineIdx.get(feed.P + rb);
+            if (la === undefined || lb === undefined || la === lb || seen.has(`${ka}|${la}|${lb}`)) continue;
+            seen.add(`${ka}|${la}|${lb}`);
+            xfer.push([ka, la, lb, sec]);
+          }
+      }
+    console.log(`Transbordos oficiales: ${xfer.length}`);
+  }
   const tripStopTimes = (feed, tripId) => tripStopTimesOf(feed, tripId, stopIdToKey, (f, id) => [f.stopsById.get(id).lat, f.stopsById.get(id).lon]);
 
   /**
@@ -901,6 +932,7 @@ async function main() {
   const ambPatterns = {}; // prefijo trip_id AMB (4 segmentos) -> [lineIdx, patternIdx]
   let shapeBytes = 0;
   const fileHashes = {}; // fichero de línea -> huella
+  const coverIdx = {}; // operador -> último día de la ventana con algún viaje (hasta dónde llega su horario oficial)
   const rail = []; // trazado de metro y tranvía para dibujar la red completa en el mapa
   for (const feed of FEEDS) {
     const P = feed.P;
@@ -1056,9 +1088,13 @@ async function main() {
           const mins = best.secs.map((x) => (x === null ? null : Math.round((x + shift) / 60)));
           const start = mins.find((x) => x !== null);
           const prof = mins.map((x) => (x === null ? null : x - start));
-          const pk = prof.join();
+          // minutos que espera en cada parada (llega antes de salir: trenes en algunas estaciones) y paradas donde no
+          // se puede subir o bajar
+          const wait = best.arrs.map((a, j) => (mins[j] === null || a === null ? 0 : Math.max(0, mins[j] - Math.round((a + shift) / 60))));
+          const fl = best.flags.map((f, j) => (mins[j] === null ? 0 : f));
+          const pk = `${prof.join()}|${wait.join()}|${fl.join()}`;
           let pr = profIdx[pi].get(pk);
-          if (!pr) profIdx[pi].set(pk, (pr = [profIdx[pi].size, 0, prof]));
+          if (!pr) profIdx[pi].set(pk, (pr = [profIdx[pi].size, 0, prof, wait, fl]));
           pr[1]++;
           byPat[pi].get(si).push([start, fq ? '' : tripId, pr[0]]);
         }
@@ -1078,6 +1114,9 @@ async function main() {
             o.q = profs.map(([, , p]) => encodeProfile(p));
             if (profs.length > 1) o.tq = groups.map(([, trips]) => trips.map(([, , i]) => remap.get(i)));
           }
+          // esperas y paradas sin subir/bajar de cada perfil (0 = ninguna), solo si alguno tiene
+          if (profs.some(([, , , w]) => w.some(Boolean))) o.qw = profs.map(([, , , w]) => (w.some(Boolean) ? w : 0));
+          if (profs.some(([, , , , f]) => f.some(Boolean))) o.qf = profs.map(([, , , , f]) => (f.some(Boolean) ? f : 0));
         }
         // FGC: identificador de cada viaje (última parte del trip_id), para quitar los cancelados en tiempo real
         // Rodalies: el número de tren («5181S25510R2S» → 25510), para emparejarlo con el mismo tren en directo
@@ -1085,6 +1124,7 @@ async function main() {
       });
       lines[li].heads = out.map((o) => o.h); // después de los horarios: pueden haberse añadido variantes
       const lineJson = JSON.stringify({ id: P + routeId, patterns: out, cal: { base: CAL.base, svc: [...svcIdx.keys()].map((sid) => feed.svcMasks.get(sid)) } });
+      for (const sid of svcIdx.keys()) coverIdx[feed.op] = Math.max(coverIdx[feed.op] ?? -1, feed.svcMasks.get(sid)?.lastIndexOf('1') ?? -1);
       const lineName = `${P.replace(':', '_')}${routeId.replace(/[^\w.-]/g, '_')}.json`;
       writeFileSync(join(OUT, 'lines', lineName), lineJson);
       fileHashes[lineName] = shortHash(lineJson);
@@ -1114,6 +1154,11 @@ async function main() {
     if (s.platforms.size) row.push([...s.platforms].sort((a, b) => a - b)); // andenes de metro (códigos iMetro)
     return row;
   });
+  // hasta qué día llega el horario oficial de cada operador: si caduca (el operador tarda en publicar el nuevo), la
+  // app lo dice en vez de enseñar las paradas vacías. Si llega al final de la ventana, no se indica.
+  const cover = {};
+  for (const [op, i] of Object.entries(coverIdx)) if (i < CAL.days.length - 1) cover[op] = i < 0 ? CAL.base : ymd(CAL.days[i]);
+  console.log(`Horarios: ventana ${CAL.base} + ${CAL.days.length} días${Object.keys(cover).length ? ` · acaban antes: ${Object.entries(cover).map(([o, d]) => `${o} ${d}`).join(', ')}` : ' · todos los operadores la cubren entera'}`);
   const index = {
     v: 1,
     generated: new Date().toISOString(),
@@ -1126,6 +1171,8 @@ async function main() {
     // estaciones de metro/funicular de TMB como lugares buscables
     places: [], // las estaciones de metro ya son paradas buscables
     files: fileHashes,
+    ...(Object.keys(cover).length ? { cover } : {}),
+    xfer,
   };
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'network.json'), JSON.stringify(index));

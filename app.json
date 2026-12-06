@@ -1,8 +1,8 @@
 {
-  "version": "2.13.42",
-  "notes": "",
+  "version": "2.13.43",
+  "notes": "Motor de horarios: horas de llegada y esperas de los trenes, tiempos del viaje concreto (hora punta/noche) para estimar retrasos y posiciones, transbordos oficiales del metro en el planificador, «Cada N min» en líneas frecuentes, aviso si el horario oficial caduca, puntualidad aprendida de Rodalies/FGC/TRAM y verificación nocturna de los horarios",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.42/busbcn-web-2.13.42.zip",
-  "checksum": "604eecc7c16ccb29c5c2b840cb276862116ca8e9931464defbb47652f9d22255",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.42/BusMet-v2.13.42.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.43/busbcn-web-2.13.43.zip",
+  "checksum": "484e847213bc9056aec83d119fbd68f2afc05bbbe834078dcaea5027a7ef9610",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.43/BusMet-v2.13.43.apk"
 }
