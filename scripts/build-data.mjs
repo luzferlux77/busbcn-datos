@@ -149,6 +149,36 @@ function simplify(pts, tol) {
   return pts.filter((_, i) => keep[i]);
 }
 
+/** polilínea (precisión 5) → [[lat, lon], …] */
+function decodePoly5(s) {
+  const pts = [];
+  let i = 0, la = 0, lo = 0;
+  while (i < s.length) {
+    for (const k of [0, 1]) {
+      let r = 0, sh = 0, b;
+      do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+      const v = r & 1 ? ~(r >> 1) : r >> 1;
+      if (k) lo += v; else la += v;
+    }
+    pts.push([la / 1e5, lo / 1e5]);
+  }
+  return pts;
+}
+/** punto de la línea más cercano a `p` */
+function nearestOn(line, p) {
+  let best = line[0] ?? p, bd = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ay, ax] = line[i - 1], [by, bx] = line[i];
+    const dx = (bx - ax) * 0.75, dy = by - ay; // 0,75 ≈ cos(41°): distancias en grados «cuadrados»
+    const L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, (((p[1] - ax) * 0.75) * dx + (p[0] - ay) * dy) / L)) : 0;
+    const q = [ay + t * (by - ay), ax + t * (bx - ax)];
+    const d = ((q[1] - p[1]) * 0.75) ** 2 + (q[0] - p[0]) ** 2;
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+
 // Google encoded polyline (precisión 5)
 function encodePolyline(pts) {
   let out = '', pLat = 0, pLon = 0;
@@ -940,6 +970,8 @@ async function main() {
   const fileHashes = {}; // fichero de línea -> huella
   const coverIdx = {}; // operador -> último día de la ventana con algún viaje (hasta dónde llega su horario oficial)
   const rail = []; // trazado de metro y tranvía para dibujar la red completa en el mapa
+  /** estación → línea → suma de las posiciones de su andén (para la media) */
+  const platAt = new Map();
   for (const feed of FEEDS) {
     const P = feed.P;
     // trenes sin trazado oficial (Renfe no lo publica): grafo de estaciones con todos los recorridos de la red,
@@ -1027,6 +1059,19 @@ async function main() {
           poly = encodePolyline(railChain ? railChain.chain(stopKeys) : stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon]));
         }
         shapeBytes += poly.length;
+        // punto de cada estación para ESTA línea: sobre su trazado dibujado, a la altura de su andén (no el punto de la
+        // estación agrupada, que puede caer sobre otra línea: Urquinaona, Catalunya, Passeig de Gràcia…)
+        if (feed.mode !== 'bus' && lineIdx.has(P + routeId)) {
+          const li = lineIdx.get(P + routeId);
+          const line = decodePoly5(poly);
+          withKeys.forEach(([k], i) => {
+            const [la, lo] = nearestOn(line, stPts[i]);
+            if (!platAt.has(k)) platAt.set(k, new Map());
+            const m = platAt.get(k);
+            const acc = m.get(li) ?? [0, 0, 0];
+            m.set(li, [acc[0] + la, acc[1] + lo, acc[2] + 1]);
+          });
+        }
         keyToIdx.set(p.key, out.length);
         out.push({ d: p.dir, h: p.head, m: isMain ? 1 : 0, n: p.n, s: stopKeys, p: poly, o: offsets });
       }
@@ -1156,6 +1201,15 @@ async function main() {
   console.log(`Recorridos: ${Math.round(shapeBytes / 1024)} KB codificados · ajustados a calles: ${matchStats.ok} (${matchStats.partial} por tramos) · se mantiene el oficial en ${matchStats.kept}`);
 
   // --- Fichero principal ---
+  // estaciones con andenes separados: el punto de cada línea, sobre su línea a la altura de su andén (si está a más de
+  // 4 m del de la estación: si no, ya se ve sobre ella). [código, [línea, lat, lon], …]
+  const plat = [];
+  for (const [k, m] of platAt) {
+    const s = stops.get(k);
+    if (!s) continue;
+    const per = [...m].map(([li, [a, b, n]]) => [li, r5(a / n), r5(b / n)]).filter(([, la, lo]) => Math.hypot((la - s.lat) * 111000, (lo - s.lon) * 83000) > 4);
+    if (per.length) plat.push([k, ...per]);
+  }
   const stopList = [...stops.values()].map((s) => {
     const row = [s.code, s.name, r5(s.lat), r5(s.lon), s.ops, [...s.lines].filter((x) => x !== undefined).sort((a, b) => a - b)];
     if (s.platforms.size) row.push([...s.platforms].sort((a, b) => a - b)); // andenes de metro (códigos iMetro)
@@ -1173,6 +1227,7 @@ async function main() {
     // líneas que comparten vía: cada una en su carril, una al lado de otra
     rail: railLanes(rail, lines, encodePolyline, simplify),
     stops: stopList,
+    plat,
     ambStopKey,
     ambPatterns,
     stationAlias,
