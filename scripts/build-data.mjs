@@ -2,6 +2,7 @@
 //   node scripts/build-data.mjs
 // Variables opcionales: TMB_APP_ID / TMB_APP_KEY (descarga el GTFS oficial de TMB
 // en lugar del espejo público de Mobility Database).
+import { railLanes } from './rail-lanes.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1169,7 +1170,8 @@ async function main() {
     v: 1,
     generated: new Date().toISOString(),
     lines: lines.map((l) => [l.id, l.op, l.short, l.long, l.color, l.text, l.url, l.heads || [], l.mode || 'bus']),
-    rail,
+    // líneas que comparten vía: cada una en su carril, una al lado de otra
+    rail: railLanes(rail, lines, encodePolyline, simplify),
     stops: stopList,
     ambStopKey,
     ambPatterns,
