@@ -409,15 +409,17 @@ function gtfsSecs(t) {
 const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * Ventana del calendario de horarios: desde el lunes de esta semana, 9 semanas.
- * (Empieza en lunes para que los ficheros solo cambien una vez por semana y la app descargue menos.)
+ * Ventana del calendario de horarios: desde el domingo anterior al lunes de esta semana, 9 semanas y un día.
+ * (Cambia una vez por semana para que la app descargue menos.) Empieza el domingo y no el lunes porque los viajes
+ * del servicio del domingo siguen pasada la medianoche («29:00» = lunes a las 5:00: búhos, últimos viajes): con la
+ * ventana empezando el lunes, los lunes de madrugada faltaban esas salidas (6.257 del AMB el lunes 7-12-2026).
  */
 function calendarWindow() {
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  base.setDate(base.getDate() - ((base.getDay() + 6) % 7) - 1);
   const days = [];
-  for (let i = 0; i < 63; i++) {
+  for (let i = 0; i < 64; i++) {
     const d = new Date(base);
     d.setDate(base.getDate() + i);
     days.push(d);
@@ -527,7 +529,10 @@ function processFeed(zip, op, opt = {}) {
       const par = parents.get(s.parent_station) || s;
       const code = keyPrefix + codeOf(par.stop_code || par.stop_id);
       const lat = +par.stop_lat, lon = +par.stop_lon;
-      stopsById.set(s.stop_id, { code, name: par.stop_name, lat, lon, platform: s.stop_code || '', out: !inArea(lat, lon) });
+      // `at`: dónde está el andén de verdad (para dibujar la línea por sus vías). En las estaciones de varias líneas
+      // el punto de la estación es el de una de ellas: en Catalunya, el de la L3, y la L1 bajaba hasta él y volvía
+      const plat = +s.stop_lat && +s.stop_lon ? [+s.stop_lat, +s.stop_lon] : [lat, lon];
+      stopsById.set(s.stop_id, { code, name: par.stop_name, lat, lon, at: plat, platform: s.stop_code || '', out: !inArea(lat, lon) });
     }
   }
 
@@ -963,7 +968,7 @@ async function main() {
           const ks = seq.map(([, id]) => stopIdToKey(feed, id)).filter(Boolean);
           if (out.some((o) => matchTrip(o.s, ks.map((k) => [k, 0])).n === ks.length)) continue;
         }
-        const withKeys = seq.map(([, id, secs]) => [stopIdToKey(feed, id), secs]).filter(([k]) => k);
+        const withKeys = seq.map(([, id, secs]) => [stopIdToKey(feed, id), secs, id]).filter(([k]) => k);
         const stopKeys = withKeys.map(([k]) => k);
         const t0 = withKeys.find(([, x]) => x >= 0)?.[1] ?? 0;
         // minutos desde la salida hasta cada parada (del viaje tipo)
@@ -991,7 +996,8 @@ async function main() {
         // las de tranvía. Los trazados oficiales de FGC, metro y TRAM tienen tramos de estación a estación en línea
         // recta (L8 entre Almeda y Av. Carrilet, T1 en Cornellà, L1 en l'Hospitalet): cruzaban manzanas y las líneas
         // que comparten vía se dibujaban separadas. Si no se encuentra camino por las vías, el oficial
-        const stPts = stopKeys.map((k) => [stops.get(k).lat, stops.get(k).lon]);
+        // desde el andén de ESTA línea (no el punto de la estación agrupada: Catalunya L1/L3, FGC con Rodalies)
+        const stPts = withKeys.map(([k, , id]) => feed.stopsById.get(id)?.at ?? [stops.get(k).lat, stops.get(k).lon]);
         const lmode = lines[lineIdx.get(P + routeId)]?.mode ?? feed.mode;
         const graphs = !railNet ? [] : feed.op === 'renfe' ? [railNet.rail] : feed.op === 'fgc' ? [railNet.rail, railNet.subway] : lmode === 'metro' ? [railNet.subway] : lmode === 'tram' ? [railNet.tram] : [];
         // donde no haya vía, el trozo del trazado oficial entre esas dos estaciones (o, sin él, por estaciones)
@@ -1620,7 +1626,22 @@ function railGraph(ways, label = 'tren') {
     for (let i = 1; i + 1 < P.length; ) {
       const u = vec(P[i], P[i - 1]), v = vec(P[i], P[i + 1]);
       const lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
-      if (lu > 0 && lv > 0 && (u[0] * v[0] + u[1] * v[1]) / (lu * lv) > 0.9 && !needed(stations, [P[i]], P[i - 1], P[i + 1])) {
+      // un punto pegado (< 40 m) al siguiente esconde la ida y vuelta al medir el ángulo: se funde con él
+      if (lv < 40 && i + 2 < P.length) {
+        P.splice(i + 1, 1);
+        continue;
+      }
+      // gancho en dos vértices: llega, da un paso corto (< 80 m) y sale en sentido contrario
+      if (lv < 80 && i + 2 < P.length) {
+        const w = vec(P[i + 1], P[i + 2]), lw = Math.hypot(w[0], w[1]);
+        if (lu > 0 && lw > 0 && (-u[0] * w[0] - u[1] * w[1]) / (lu * lw) < (label === 'tranvía' ? -0.9 : -0.5) && !needed(stations, [P[i], P[i + 1]], P[i - 1], P[i + 2])) {
+          P.splice(i, 2);
+          i = Math.max(1, i - 1);
+          continue;
+        }
+      }
+      // un tren nunca gira más de ~125° en un vértice (sólo invierte en estación, y eso lo protege «needed»); el tranvía sí dobla esquinas
+      if (lu > 0 && lv > 0 && (u[0] * v[0] + u[1] * v[1]) / (lu * lv) > (label === 'tranvía' ? 0.9 : 0.6) && !needed(stations, [P[i]], P[i - 1], P[i + 1])) {
         P.splice(i, 1);
         i = Math.max(1, i - 1);
       } else i++;
