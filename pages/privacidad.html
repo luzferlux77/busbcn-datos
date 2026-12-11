@@ -28,7 +28,7 @@
 </ul>
 <p>Esos servicios reciben los datos de la petición y tu dirección IP como cualquier web; BusMet no los guarda ni los asocia a ti.</p>
 <h3>Datos de transporte y mapas</h3>
-<p>Para los horarios y el tiempo real, la app consulta directamente a TMB, AMB, TRAM, Renfe/Rodalies, FGC y los servicios de bicicleta compartida. Envía los códigos de parada o línea que consultas (y tu clave de TMB, si la usas); no envía datos personales. El mapa se descarga de OpenFreeMap y del ICGC. Las actualizaciones de la app y de la red se descargan de GitHub. Como en cualquier conexión a internet, esos servidores ven tu dirección IP.</p>
+<p>Para los horarios y el tiempo real, la app consulta a TMB, AMB, TRAM, Renfe/Rodalies, FGC y los servicios de bicicleta compartida. Envía los códigos de parada o línea que consultas (y tu clave de TMB, si la usas); no envía datos personales. Si no has puesto una clave propia, los tiempos de TMB se piden a través de un servidor intermedio de BusMet (en Cloudflare), que solo recibe el código de la parada o estación, lo reenvía a TMB y no guarda registros. El mapa se descarga de OpenFreeMap y del ICGC. Las actualizaciones de la app y de la red se descargan de GitHub. Como en cualquier conexión a internet, esos servidores ven tu dirección IP.</p>
 <h3>Notificaciones</h3>
 <p>Los avisos (llegada del bus, bajarte en tu parada, incidencias de tus líneas) los genera el propio móvil. No hay notificaciones enviadas desde servidores.</p>
 <h3>Menores</h3>
@@ -50,7 +50,7 @@
 </ul>
 <p>Aquests serveis reben les dades de la petició i la teva adreça IP com qualsevol web; BusMet no les guarda ni les associa a tu.</p>
 <h3>Dades de transport i mapes</h3>
-<p>Per als horaris i el temps real, l'app consulta directament TMB, AMB, TRAM, Renfe/Rodalies, FGC i els serveis de bicicleta compartida. Envia els codis de parada o línia que consultes (i la teva clau de TMB, si la fas servir); no envia dades personals. El mapa es descarrega d'OpenFreeMap i de l'ICGC. Les actualitzacions de l'app i de la xarxa es descarreguen de GitHub. Com en qualsevol connexió a internet, aquests servidors veuen la teva adreça IP.</p>
+<p>Per als horaris i el temps real, l'app consulta TMB, AMB, TRAM, Renfe/Rodalies, FGC i els serveis de bicicleta compartida. Envia els codis de parada o línia que consultes (i la teva clau de TMB, si la fas servir); no envia dades personals. Si no has posat una clau pròpia, els temps de TMB es demanen a través d'un servidor intermedi de BusMet (a Cloudflare), que només rep el codi de la parada o estació, el reenvia a TMB i no desa registres. El mapa es descarrega d'OpenFreeMap i de l'ICGC. Les actualitzacions de l'app i de la xarxa es descarreguen de GitHub. Com en qualsevol connexió a internet, aquests servidors veuen la teva adreça IP.</p>
 <h3>Notificacions</h3>
 <p>Els avisos (arribada del bus, baixar a la teva parada, incidències de les teves línies) els genera el mateix mòbil. No hi ha notificacions enviades des de servidors.</p>
 <h3>Menors</h3>
@@ -72,7 +72,7 @@
 </ul>
 <p>Those services receive the request data and your IP address like any website; BusMet does not store them or link them to you.</p>
 <h3>Transport data and maps</h3>
-<p>For timetables and real-time data, the app queries TMB, AMB, TRAM, Renfe/Rodalies, FGC and the bike-sharing services directly. It sends the stop or line codes you look up (and your TMB key, if you use one); it sends no personal data. Map tiles come from OpenFreeMap and ICGC. App and network updates are downloaded from GitHub. As with any internet connection, those servers see your IP address.</p>
+<p>For timetables and real-time data, the app queries TMB, AMB, TRAM, Renfe/Rodalies, FGC and the bike-sharing services. It sends the stop or line codes you look up (and your TMB key, if you use one); it sends no personal data. If you haven't added your own key, TMB times are requested through a BusMet relay server (on Cloudflare), which only receives the stop or station code, forwards it to TMB and keeps no logs. Map tiles come from OpenFreeMap and ICGC. App and network updates are downloaded from GitHub. As with any internet connection, those servers see your IP address.</p>
 <h3>Notifications</h3>
 <p>Alerts (bus arrival, getting off at your stop, disruptions on your lines) are generated on the phone itself. No notifications are sent from servers.</p>
 <h3>Children</h3>
