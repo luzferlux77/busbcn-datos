@@ -1,8 +1,8 @@
 {
-  "version": "2.13.57",
-  "notes": "Al abrir una parada, el mapa destaca sus líneas y vehículos y atenúa todo lo demás",
+  "version": "2.13.58",
+  "notes": "Líneas de metro, TRAM y tren con curvas suaves; en cada parada se ven los buses de los próximos 45 minutos, también los que esperan en su cabecera",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.57/busbcn-web-2.13.57.zip",
-  "checksum": "2fa49b6b3b4ff3ddd1ca15f5381ae405acde4b73b135094fd1ee3a23a1580128",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.57/BusMet-v2.13.57.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.58/busbcn-web-2.13.58.zip",
+  "checksum": "661fe13352890574574847ad774a46bc54f1f8064e7707c4ee397d1d8a105adf",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.58/BusMet-v2.13.58.apk"
 }
