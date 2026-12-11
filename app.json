@@ -1,8 +1,8 @@
 {
-  "version": "2.13.56",
-  "notes": "Horario de hoy en cada línea, avisos antiguos con su fecha de inicio y servidor de TMB más ligero",
+  "version": "2.13.57",
+  "notes": "Al abrir una parada, el mapa destaca sus líneas y vehículos y atenúa todo lo demás",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.56/busbcn-web-2.13.56.zip",
-  "checksum": "d4f80194285146dde02d283c4822ba4958755cb7f21ff9a15838c998301b8db0",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.56/BusMet-v2.13.56.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.57/busbcn-web-2.13.57.zip",
+  "checksum": "2fa49b6b3b4ff3ddd1ca15f5381ae405acde4b73b135094fd1ee3a23a1580128",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.57/BusMet-v2.13.57.apk"
 }
