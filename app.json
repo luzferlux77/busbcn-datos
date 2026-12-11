@@ -1,8 +1,8 @@
 {
-  "version": "2.13.53",
-  "notes": "",
+  "version": "2.13.54",
+  "notes": "Tiempos de TMB sin necesidad de clave (a través del servidor de BusMet) y Ajustes más limpios, sin herramientas internas",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.53/busbcn-web-2.13.53.zip",
-  "checksum": "233d5b747ec3e765043bca8fb8c680f851fe0a62e81d09e0f8acb90fff7ae64a",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.53/BusMet-v2.13.53.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.54/busbcn-web-2.13.54.zip",
+  "checksum": "935b34b6521cebadc3c28c1c6074d10856985911c25ca4403216d28dae5044b7",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.54/BusMet-v2.13.54.apk"
 }
