@@ -1,8 +1,8 @@
 {
-  "version": "2.13.55",
-  "notes": "Inglés en la pantalla de elegir idioma al empezar",
+  "version": "2.13.56",
+  "notes": "Horario de hoy en cada línea, avisos antiguos con su fecha de inicio y servidor de TMB más ligero",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.55/busbcn-web-2.13.55.zip",
-  "checksum": "af66646622ae30233e07e7d342590d0ce9f25d9a263610b0dbea66cac0089720",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.55/BusMet-v2.13.55.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.56/busbcn-web-2.13.56.zip",
+  "checksum": "d4f80194285146dde02d283c4822ba4958755cb7f21ff9a15838c998301b8db0",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.56/BusMet-v2.13.56.apk"
 }
