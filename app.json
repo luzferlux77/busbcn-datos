@@ -1,8 +1,8 @@
 {
-  "version": "2.13.60",
-  "notes": "Vehículos como silueta con morro (TRAM/metro/FGC cuadrado, Rodalies más grande, bus gota); estaciones con un icono por red; «Ya» en vez de <1′ y parpadeando; pestañas vuelven al inicio con la pila limpia y atrás no recorre todo; resalte lista-mapa; encuadre y reparto de vehículos en la parada",
+  "version": "2.13.61",
+  "notes": "Robustez: datos guardados estropeados ya no dejan en blanco paradas ni favoritas (ajustes, favoritas, recientes, avisos, viaje, vista del mapa); ajustes con tipo o rango erróneo vuelven al de serie (evita sondeos sin pausa); pestañas: red de seguridad si el navegador no vuelve atrás; icono «aproximado» se actualiza; fila resaltada se mantiene al refrescar; 3 pruebas automáticas nuevas",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.60/busbcn-web-2.13.60.zip",
-  "checksum": "a0f4e946a4c0d1be90b9cd0c5d8b53fa4387022229090475167a9b0fce0cb077",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.60/BusMet-v2.13.60.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.61/busbcn-web-2.13.61.zip",
+  "checksum": "1010dacf4fbf1facec2832687aa1ee0453e830952588ddc5053ce711414e521b",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.61/BusMet-v2.13.61.apk"
 }
