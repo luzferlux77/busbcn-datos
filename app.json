@@ -1,8 +1,8 @@
 {
-  "version": "2.13.59",
-  "notes": "Paradas de metro, TRAM y tren: los dos próximos trenes de cada sentido destacados en el mapa como los buses",
+  "version": "2.13.60",
+  "notes": "Vehículos como silueta con morro (TRAM/metro/FGC cuadrado, Rodalies más grande, bus gota); estaciones con un icono por red; «Ya» en vez de <1′ y parpadeando; pestañas vuelven al inicio con la pila limpia y atrás no recorre todo; resalte lista-mapa; encuadre y reparto de vehículos en la parada",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.59/busbcn-web-2.13.59.zip",
-  "checksum": "ac812366ca3487146ba5fb05bee45bb0782139ed66f07bd6627b57da583d5976",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.59/BusMet-v2.13.59.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.60/busbcn-web-2.13.60.zip",
+  "checksum": "a0f4e946a4c0d1be90b9cd0c5d8b53fa4387022229090475167a9b0fce0cb077",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.60/BusMet-v2.13.60.apk"
 }
