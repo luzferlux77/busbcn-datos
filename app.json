@@ -1,8 +1,8 @@
 {
-  "version": "2.13.63",
-  "notes": "Horarios de bus AMB: ya no sale el mismo bus dos veces en una parada (AMB e iTransit lo daban con 3-4 min de diferencia); el motor de horarios completa las paradas que el directo de AMB se salta o corta, sin inventar en saltos imposibles (que quedan en el registro de fallos); sin buses fantasma esperando en la otra cabecera; variantes repetidas fuera del desplegable",
+  "version": "2.13.64",
+  "notes": "Bus TMB: el motor de horarios sitúa cada bus con los tiempos del horario y da hora en todas las paradas de la línea (antes solo en 7); paradas, Favoritas y Cerca enseñan el horario al momento mientras llega el directo (las del TRAM estaban 6 s en blanco) y cada parada se pinta en cuanto llegan sus datos",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.63/busbcn-web-2.13.63.zip",
-  "checksum": "6bafae6917bb1888d6ba146951fb90ec8c8b818d3f78af9f4a211d88dc980e2a",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.63/BusMet-v2.13.63.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.64/busbcn-web-2.13.64.zip",
+  "checksum": "59bb0688133e4cf7cbe3e4f70f2b32d15e0ba769239d80fa12c901279d0b02d2",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.64/BusMet-v2.13.64.apk"
 }
