@@ -1,8 +1,8 @@
 {
-  "version": "2.13.61",
-  "notes": "Robustez: datos guardados estropeados ya no dejan en blanco paradas ni favoritas (ajustes, favoritas, recientes, avisos, viaje, vista del mapa); ajustes con tipo o rango erróneo vuelven al de serie (evita sondeos sin pausa); pestañas: red de seguridad si el navegador no vuelve atrás; icono «aproximado» se actualiza; fila resaltada se mantiene al refrescar; 3 pruebas automáticas nuevas",
+  "version": "2.13.62",
+  "notes": "TRAM: la ficha de un tranvía aparece al momento (antes esperaba a consultar todo el TRAM, más de un minuto); ya no salen tranvías repetidos parados en la otra cabecera (era su viaje siguiente); consultas del TRAM de tres en tres y sin repetirse mientras otra sigue en marcha",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.61/busbcn-web-2.13.61.zip",
-  "checksum": "1010dacf4fbf1facec2832687aa1ee0453e830952588ddc5053ce711414e521b",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.61/BusMet-v2.13.61.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.62/busbcn-web-2.13.62.zip",
+  "checksum": "20d457c4d80bb27da168bf6f609402a4d8c401aa2f226137fb0e1d1696e6a2e9",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.62/BusMet-v2.13.62.apk"
 }
