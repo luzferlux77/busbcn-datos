@@ -1,8 +1,8 @@
 {
-  "version": "2.13.62",
-  "notes": "TRAM: la ficha de un tranvía aparece al momento (antes esperaba a consultar todo el TRAM, más de un minuto); ya no salen tranvías repetidos parados en la otra cabecera (era su viaje siguiente); consultas del TRAM de tres en tres y sin repetirse mientras otra sigue en marcha",
+  "version": "2.13.63",
+  "notes": "Horarios de bus AMB: ya no sale el mismo bus dos veces en una parada (AMB e iTransit lo daban con 3-4 min de diferencia); el motor de horarios completa las paradas que el directo de AMB se salta o corta, sin inventar en saltos imposibles (que quedan en el registro de fallos); sin buses fantasma esperando en la otra cabecera; variantes repetidas fuera del desplegable",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.62/busbcn-web-2.13.62.zip",
-  "checksum": "20d457c4d80bb27da168bf6f609402a4d8c401aa2f226137fb0e1d1696e6a2e9",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.62/BusMet-v2.13.62.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.63/busbcn-web-2.13.63.zip",
+  "checksum": "6bafae6917bb1888d6ba146951fb90ec8c8b818d3f78af9f4a211d88dc980e2a",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.63/BusMet-v2.13.63.apk"
 }
