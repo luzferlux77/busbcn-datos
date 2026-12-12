@@ -83,10 +83,21 @@ export function serviceRuns(cal       , si        , day        )          {
   return !!mask && i >= 0 && i < mask.length && mask[i] === '1';
 }
 
+// El mismo calendario se consulta para muchas paradas y vehículos. Compartir sus viajes sin
+// retener otros calendarios ni acumular días si la app se queda abierta.
+const days = new WeakMap                                                         ();
+
 /** viajes del recorrido que pertenecen al día de servicio `day` (número de día) */
 export function tripsOn(p           , cal                   , day        )            {
   const out            = [];
   if (!cal || !p.t) return out;
+  let entry = days.get(p);
+  if (entry?.cal !== cal) {
+    entry = { cal, runs: new Map() };
+    days.set(p, entry);
+  }
+  const cached = entry.runs.get(day);
+  if (cached) return cached;
   const profs = profiles(p);
   if (!profs.length || profs[0].length !== p.s.length) return out;
   p.t.forEach((g, gi) => {
@@ -100,6 +111,8 @@ export function tripsOn(p           , cal                   , day        )      
       out.push({ gi, k, start: m, prof: profs[pi], ...(wait ? { wait } : {}), ...(flags ? { flags } : {}), ...(id ? { id } : {}) });
     }
   });
+  if (entry.runs.size >= 4) entry.runs.delete(entry.runs.keys().next().value );
+  entry.runs.set(day, out);
   return out;
 }
 
@@ -177,27 +190,66 @@ export function filledArrivals(run         , shape                    )         
   return out;
 }
 
-/**
- * el viaje programado que pasa por la parada `idx` más cerca del minuto `min` del día de servicio `day` (como mucho
- * a `maxDiff` minutos: un recorrido que solo circula en festivos no debe dar los tiempos de un laborable)
- */
+// Índice ordenado de paso. No basta con ordenar las salidas de cabecera: hay adelantamientos,
+// servicios parciales y paradas que solo atienden algunos viajes. Se construye bajo demanda.
+                                                         
+const visits = new WeakMap                                ();
+
+export function visitsAt(p           , cal       , day        , idx        )         {
+  const all = tripsOn(p, cal, day);
+  let stops = visits.get(all);
+  if (!stops) visits.set(all, (stops = new Map()));
+  const cached = stops.get(idx);
+  if (cached) return cached;
+  const runs = all.filter((r) => r.prof[idx] != null);
+  const time = (r         ) => r.start + r.prof[idx] ;
+  runs.sort((a, b) => time(a) - time(b));
+  const result = { runs, times: Float64Array.from(runs, time) };
+  if (stops.size >= 8) stops.delete(stops.keys().next().value );
+  stops.set(idx, result);
+  return result;
+}
+
+/** Primer paso estrictamente posterior al minuto indicado. */
+function upperBound(times              , min        ) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (times[mid] <= min) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Viaje más cercano, contando el servicio anterior y el siguiente alrededor de medianoche. */
 export function nearestRun(p           , cal                   , day        , idx        , min        , maxDiff = Infinity)                 {
-  let best                 = null, bd = maxDiff;
-  for (const sh of [-1, 0, 1])
-    for (const run of tripsOn(p, cal, day + sh)) {
-      const x = depAt(run, idx);
-      if (x === null) continue;
-      const d = Math.abs(x + sh * 1440 - min);
-      if (d <= bd) [best, bd] = [run, d];
+  if (!cal || !p.t || idx < 0 || idx >= p.s.length || !Number.isFinite(min)) return null;
+  let best                 = null, bd = maxDiff, bestDay = -Infinity;
+  for (const sh of [-1, 0, 1]) {
+    const { runs, times } = visitsAt(p, cal, day + sh, idx);
+    if (!times.length) continue;
+    const target = min - sh * 1440;
+    const pos = upperBound(times, target);
+    for (let i = Math.max(0, pos - 1); i <= pos && i < times.length; i++) {
+      const d = Math.abs(times[i] + sh * 1440 - min);
+      if (d <= bd) {
+        // Con dos salidas simultáneas se mantiene el último viaje publicado, igual que en el barrido completo.
+        const run = runs[i === pos && times[i + 1] === times[i] ? upperBound(times, times[i]) - 1 : i];
+        if (d === bd && best && sh === bestDay && (run.gi < best.gi || (run.gi === best.gi && run.k < best.k))) continue;
+        best = run;
+        bestDay = sh;
+        bd = d;
+      }
     }
+  }
   return best;
 }
 
-// por recorrido: (franja de 3 minutos, parada) → tiempos. Se consulta en cada fotograma del mapa por cada vehículo:
-// la clave es numérica y no hace falta calcular la fecha de Barcelona si ya está
 /** como mucho tan lejos (min) de la hora consultada; si no hay ningún viaje, el viaje tipo */
 const NEAR_MAX = 120;
-const shapes = new WeakMap                                                       ();
+// El perfil se almacena por viaje, nunca por franja de tres minutos: dos buses seguidos
+// pueden tardar tiempos distintos aunque pasen por la misma parada en el mismo minuto.
+const shapes = new WeakMap                            ();
 
 /**
  * llegada a cada parada (minutos desde la salida) del viaje programado que pasa por la parada `idx` más cerca del
@@ -205,15 +257,12 @@ const shapes = new WeakMap                                                      
  */
 export function shapeNear(p           , idx        , t        , cal                    = patternCals.get(p))                                {
   if (!cal || !p.t || !Number.isFinite(t)) return p.o;
-  const key = Math.floor(t / 180000) * 1000 + Math.max(0, Math.min(999, idx));
-  let m = shapes.get(p);
-  if (!m) shapes.set(p, (m = new Map()));
-  if (m.has(key)) return m.get(key);
   const mp = madridParts(t);
-  const day = dayNumber(mp);
-  const run = nearestRun(p, cal, day, Math.max(0, Math.min(p.s.length - 1, idx)), mp.min, NEAR_MAX);
-  const out = run && run.prof.length === p.s.length ? filledArrivals(run, p.o) : p.o;
-  if (m.size > 400) m.clear();
-  m.set(key, out);
+  const run = nearestRun(p, cal, dayNumber(mp), Math.max(0, Math.min(p.s.length - 1, idx)), mp.min, NEAR_MAX);
+  if (!run || run.prof.length !== p.s.length) return p.o;
+  const cached = shapes.get(run);
+  if (cached) return cached;
+  const out = filledArrivals(run, p.o);
+  shapes.set(run, out);
   return out;
 }
