@@ -1,8 +1,8 @@
 {
-  "version": "2.13.64",
-  "notes": "Bus TMB: el motor de horarios sitúa cada bus con los tiempos del horario y da hora en todas las paradas de la línea (antes solo en 7); paradas, Favoritas y Cerca enseñan el horario al momento mientras llega el directo (las del TRAM estaban 6 s en blanco) y cada parada se pinta en cuanto llegan sus datos",
+  "version": "2.13.65",
+  "notes": "Siguiendo un vehículo (su ficha o «Voy dentro»): el mapa se atenúa como al abrir una parada; destacan su recorrido y solo las paradas de ese recorrido",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.64/busbcn-web-2.13.64.zip",
-  "checksum": "59bb0688133e4cf7cbe3e4f70f2b32d15e0ba769239d80fa12c901279d0b02d2",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.64/BusMet-v2.13.64.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.65/busbcn-web-2.13.65.zip",
+  "checksum": "67791ed8e77d775a10d4c371eccdf413abfff055ac470d7143d77a01b9f8366c",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.65/BusMet-v2.13.65.apk"
 }
