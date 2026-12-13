@@ -1,8 +1,8 @@
 {
-  "version": "2.13.68",
-  "notes": "Vigilante de la red: se regenera dos veces al día y avisa si no se actualiza. Botón «Horarios» con punto verde o rojo. Botón para ver el mapa a pantalla completa. Casa, Trabajo, Estado de la red y Horarios, del mismo tamaño.",
+  "version": "2.13.69",
+  "notes": "Los vehículos que llegan a una parada se mueven en el mapa de forma continua. La siguiente parada del vehículo en el que vas parpadea en el mapa.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.68/busbcn-web-2.13.68.zip",
-  "checksum": "21189cd56195bbba3faec63c8e44f6e9d18a720ce844a58b65e1fc8fd9536552",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.68/BusMet-v2.13.68.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.69/busbcn-web-2.13.69.zip",
+  "checksum": "029ca05f9df3303c0b388fbbd5ce04d4d68380edf83d99783ca945e5709bdf5e",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.69/BusMet-v2.13.69.apk"
 }
