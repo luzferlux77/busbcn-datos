@@ -1,8 +1,8 @@
 {
-  "version": "2.13.67",
-  "notes": "Revisión a fondo: horarios por parada más rápidos y sin mezclar tiempos de viajes seguidos; Rodalies y FGC enseñan los trenes del horario que el directo aún no da; cancelaciones y sentidos corregidos; el planificador descarta transbordos imposibles; el viaje en marcha ya no te asigna un tren al que no llegas; la campana encuentra el bus aunque su hora acabe de cambiar; en la web los avisos funcionan aunque no haya notificaciones; ascensores sin datos ya no se dan por buenos; la red de transporte vuelve a actualizarse cada día",
+  "version": "2.13.68",
+  "notes": "Vigilante de la red: se regenera dos veces al día y avisa si no se actualiza. Botón «Horarios» con punto verde o rojo. Botón para ver el mapa a pantalla completa. Casa, Trabajo, Estado de la red y Horarios, del mismo tamaño.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.67/busbcn-web-2.13.67.zip",
-  "checksum": "65985068a0b7404ae3acd4eb06c769ebbd151612472c492d17936e9e27db5d49",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.67/BusMet-v2.13.67.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.68/busbcn-web-2.13.68.zip",
+  "checksum": "21189cd56195bbba3faec63c8e44f6e9d18a720ce844a58b65e1fc8fd9536552",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.68/BusMet-v2.13.68.apk"
 }
