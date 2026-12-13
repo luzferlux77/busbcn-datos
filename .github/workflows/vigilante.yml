@@ -9,7 +9,11 @@ name: Vigilante de la red
 on:
   schedule:
     - cron: '17 */6 * * *' # cada 6 horas
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      umbral:
+        description: 'Horas máximas de antigüedad de la red (0 = probar el aviso)'
+        default: '30'
 
 permissions:
   contents: write
@@ -26,6 +30,7 @@ jobs:
       - name: ¿Está al día la red publicada?
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_H: ${{ inputs.umbral || '30' }}
         run: |
           title="La red de BusMet no se ha actualizado"
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number -q '.[0].number')
@@ -38,7 +43,7 @@ jobs:
             why="la red publicada es del $gen (hace $hours horas)"
           fi
           echo "Red publicada: ${gen:-?} · hace $hours h"
-          if [ "$hours" -gt 30 ]; then
+          if [ "$hours" -gt "$MAX_H" ] || [ "$MAX_H" = "0" ]; then
             body="$(date -u '+%F %H:%M') UTC: $why. Debería regenerarse cada noche. Se ha lanzado otra vez la generación."
             if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
             gh workflow run datos.yml || echo "No se pudo lanzar la generación"
