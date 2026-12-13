@@ -105,7 +105,9 @@ export function tripsOn(p           , cal                   , day        )      
     let m = 0;
     for (let k = 0; k < g.length - 1; k++) {
       m += g[k + 1];
-      const pi = profs[p.tq?.[gi]?.[k] ?? 0] ? (p.tq?.[gi]?.[k] ?? 0) : 0;
+      // un perfil de tiempos que no cuadra con las paradas (fichero dañado) no se usa: el principal
+      const q = p.tq?.[gi]?.[k] ?? 0;
+      const pi = profs[q]?.length === p.s.length ? q : 0;
       const id = p.ti?.[gi]?.[k];
       const wait = p.qw?.[pi] || undefined, flags = p.qf?.[pi] || undefined;
       out.push({ gi, k, start: m, prof: profs[pi], ...(wait ? { wait } : {}), ...(flags ? { flags } : {}), ...(id ? { id } : {}) });

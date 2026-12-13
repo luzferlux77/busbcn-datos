@@ -1,8 +1,8 @@
 {
-  "version": "2.13.69",
-  "notes": "Los vehículos que llegan a una parada se mueven en el mapa de forma continua. La siguiente parada del vehículo en el que vas parpadea en el mapa.",
+  "version": "2.13.70",
+  "notes": "Auditoría Gemini V3: GPS parado en segundo plano, viajes terminados que no vuelven, pantalla completa que se cierra al navegar, avisos de Rodalies más fiables, planificador con avisos de mañana y trenes retrasados, mapa y panel mejor colocados, móviles antiguos",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.69/busbcn-web-2.13.69.zip",
-  "checksum": "029ca05f9df3303c0b388fbbd5ce04d4d68380edf83d99783ca945e5709bdf5e",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.69/BusMet-v2.13.69.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.70/busbcn-web-2.13.70.zip",
+  "checksum": "b8b835c25a94e3184009f63606b063f9c23f5235859b5b2ba1053c5c54223e58",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.70/BusMet-v2.13.70.apk"
 }

@@ -52,14 +52,15 @@ async function download(url, name, check = () => true) {
         if (buf[0] !== 0x50 || buf[1] !== 0x4b) throw new Error(`${shown} -> no es un zip`);
         if (!check(buf)) {
           err = new Error(`${shown} -> fichero incompleto`);
-          console.warn('  ', err.message);
+          console.warn('  ', String(err.message).replace(/(app_(?:id|key)=)[^&\s]+/g, '$1***'));
           break; // reintentar la misma fuente no sirve: siguiente fuente
         }
         writeFileSync(file, buf);
         return buf;
       } catch (e) {
         err = e;
-        console.warn('  ', e.message);
+        // sin la clave de TMB en los registros públicos de GitHub
+        console.warn('  ', String(e.message).replace(/(app_(?:id|key)=)[^&\s]+/g, '$1***'));
         if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 10000));
       }
     }
