@@ -1,0 +1,65 @@
+# Vigilante de la red de BusMet, independiente de la generación nocturna (datos.yml).
+# Cada 6 horas mira la red publicada en GitHub Pages: si tiene más de 30 horas es que no se ha regenerado
+# (falle lo que falle: el generador, las fuentes, la publicación o que la tarea nocturna ni se haya ejecutado).
+# Entonces abre un aviso («issue», llega por correo) y lanza otra vez la generación. Cuando la red vuelve a
+# estar al día, cierra el aviso.
+# Además evita que GitHub apague las tareas programadas: lo hace tras 60 días sin cambios en el repositorio.
+name: Vigilante de la red
+
+on:
+  schedule:
+    - cron: '17 */6 * * *' # cada 6 horas
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ¿Está al día la red publicada?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="La red de BusMet no se ha actualizado"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          gen=$(curl -sfL "https://luzferlux77.github.io/busbcn-datos/data/version.json?t=$(date +%s)" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).generated||'')}catch{console.log('')}})")
+          if [ -z "$gen" ]; then
+            hours=9999
+            why="no se puede leer la red publicada (data/version.json)"
+          else
+            hours=$(( ( $(date +%s) - $(date -d "$gen" +%s) ) / 3600 ))
+            why="la red publicada es del $gen (hace $hours horas)"
+          fi
+          echo "Red publicada: ${gen:-?} · hace $hours h"
+          if [ "$hours" -gt 30 ]; then
+            body="$(date -u '+%F %H:%M') UTC: $why. Debería regenerarse cada noche. Se ha lanzado otra vez la generación."
+            if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
+            gh workflow run datos.yml || echo "No se pudo lanzar la generación"
+            echo "::error::$why"
+            exit 1
+          fi
+          if [ -n "$open" ]; then gh issue close "$open" --comment "Resuelto: $why."; fi
+
+      # GitHub desactiva las tareas programadas de un repositorio sin cambios en 60 días: si el último cambio
+      # tiene más de 40, se guarda una marca para mantenerlas vivas
+      - name: Mantener vivas las tareas programadas
+        if: always()
+        run: |
+          last=$(git log -1 --format=%ct)
+          days=$(( ( $(date +%s) - last ) / 86400 ))
+          echo "Último cambio hace $days días"
+          if [ "$days" -gt 40 ]; then
+            git config user.name "busbcn-bot"
+            git config user.email "busbcn-bot@users.noreply.github.com"
+            date -u +%FT%TZ > .vigilante
+            git add .vigilante
+            git commit -m "Vigilante: mantener activas las tareas programadas"
+            git pull --rebase && git push
+          fi

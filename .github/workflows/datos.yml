@@ -8,6 +8,8 @@ name: Actualizar red de BusBCN
 on:
   schedule:
     - cron: '30 3 * * *' # cada día a las 03:30 UTC (05:30 en Barcelona en verano)
+    # y otra por la tarde: GitHub retrasa o salta a veces las programadas (la del 12-12-2026 salió 15 h tarde)
+    - cron: '30 15 * * *'
   workflow_dispatch: {} # y a mano desde la pestaña Actions
   push:
     # al publicar una versión nueva de la app, solo en la rama principal: las etiquetas de versión (v2.13.x)
@@ -17,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
@@ -115,9 +118,29 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
-      # la red anterior ya está publicada, pero la ejecución acaba en error para que GitHub avise por correo
-      - name: Avisar si los horarios no cuadraban
-        if: steps.check.outcome == 'failure'
+      # VIGILANTE. Si no se ha podido generar la red (o los horarios no cuadraban) la anterior ya está publicada, pero:
+      # se abre un aviso («issue»), que llega por correo, y la ejecución acaba en error. Del 7 al 12-12-2026 faltaba
+      # un fichero del generador y se publicaba cada noche la red vieja con la ejecución en verde: nadie lo vio.
+      # Cuando vuelve a generarse bien, el aviso se cierra solo.
+      - name: Vigilante de la red
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.build.outcome }}
+          CHECK: ${{ steps.check.outcome }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+          DEPLOY2: ${{ steps.deploy2.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          echo "::error::Los horarios generados no coinciden con los GTFS oficiales; se ha mantenido la red anterior"
-          exit 1
+          title="La red de BusMet no se ha actualizado"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          if [ "$BUILD" != "success" ] || [ "$CHECK" = "failure" ] || { [ "$DEPLOY" != "success" ] && [ "$DEPLOY2" != "success" ]; }; then
+            if [ "$BUILD" != "success" ]; then why="no se ha podido generar la red (fallo del generador o de las fuentes)"
+            elif [ "$CHECK" = "failure" ]; then why="los horarios generados no coinciden con los GTFS oficiales"
+            else why="no se ha podido publicar la red en GitHub Pages"; fi
+            body="$(date -u '+%F %H:%M') UTC: $why. Se mantiene publicada la red anterior. Detalles: $RUN"
+            if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
+            echo "::error::$why"
+            exit 1
+          fi
+          if [ -n "$open" ]; then gh issue close "$open" --comment "Resuelto: red generada y publicada el $(date -u '+%F %H:%M') UTC ($RUN)"; fi
