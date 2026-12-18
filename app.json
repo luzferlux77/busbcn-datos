@@ -1,8 +1,8 @@
 {
-  "version": "2.13.71",
-  "notes": "El tiempo parpadea a 2 minutos o menos; al abrir una parada el mapa ya no enseña los vehículos (solo al pulsar «Ver bus»)",
+  "version": "2.13.72",
+  "notes": "El icono del bus del buscador lleva directamente a la pantalla de inicio",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.71/busbcn-web-2.13.71.zip",
-  "checksum": "c04c0c9a1e613e7e0a38e46418d53a3c29e91c6c8bce2234fc07c5ce5f5bcd61",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.71/BusMet-v2.13.71.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.72/busbcn-web-2.13.72.zip",
+  "checksum": "db5521bf2ce2d053d0713fe9ae6db0358325f259d0e7090a0092fc1952d4ea7c",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.72/BusMet-v2.13.72.apk"
 }
