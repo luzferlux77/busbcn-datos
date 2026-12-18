@@ -1,8 +1,8 @@
 {
-  "version": "2.13.72",
-  "notes": "El icono del bus del buscador lleva directamente a la pantalla de inicio",
+  "version": "2.13.73",
+  "notes": "Auditoría V4: retrasos en ámbar a 2 min, botones del mapa en apaisado, buscador alineado, viaje y GPS más robustos, 100 KB menos de fuentes",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.72/busbcn-web-2.13.72.zip",
-  "checksum": "db5521bf2ce2d053d0713fe9ae6db0358325f259d0e7090a0092fc1952d4ea7c",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.72/BusMet-v2.13.72.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.73/busbcn-web-2.13.73.zip",
+  "checksum": "f52a3ed1697c831971be536ae871969fc39501a5d4094bca04b3de040fd344c1",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.73/BusMet-v2.13.73.apk"
 }
