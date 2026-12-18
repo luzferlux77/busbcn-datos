@@ -1,8 +1,8 @@
 {
-  "version": "2.13.70",
-  "notes": "Auditoría Gemini V3: GPS parado en segundo plano, viajes terminados que no vuelven, pantalla completa que se cierra al navegar, avisos de Rodalies más fiables, planificador con avisos de mañana y trenes retrasados, mapa y panel mejor colocados, móviles antiguos",
+  "version": "2.13.71",
+  "notes": "El tiempo parpadea a 2 minutos o menos; al abrir una parada el mapa ya no enseña los vehículos (solo al pulsar «Ver bus»)",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.70/busbcn-web-2.13.70.zip",
-  "checksum": "b8b835c25a94e3184009f63606b063f9c23f5235859b5b2ba1053c5c54223e58",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.70/BusMet-v2.13.70.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.71/busbcn-web-2.13.71.zip",
+  "checksum": "c04c0c9a1e613e7e0a38e46418d53a3c29e91c6c8bce2234fc07c5ce5f5bcd61",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.71/BusMet-v2.13.71.apk"
 }
