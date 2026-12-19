@@ -1,8 +1,8 @@
 {
-  "version": "2.13.73",
-  "notes": "Auditoría V4: retrasos en ámbar a 2 min, botones del mapa en apaisado, buscador alineado, viaje y GPS más robustos, 100 KB menos de fuentes",
+  "version": "2.13.74",
+  "notes": "Un tren que se pierde un momento de los datos ya no se da por pasado antes de su hora",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.73/busbcn-web-2.13.73.zip",
-  "checksum": "f52a3ed1697c831971be536ae871969fc39501a5d4094bca04b3de040fd344c1",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.73/BusMet-v2.13.73.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.74/busbcn-web-2.13.74.zip",
+  "checksum": "968eb9a51ca45e17e2bc0d1ef73f1ce24265dce3cfdf2ac6ef441da2fe7b46e4",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.74/BusMet-v2.13.74.apk"
 }
