@@ -1,8 +1,8 @@
 {
-  "version": "2.13.78",
-  "notes": "Tiempos de respaldo: Rodalies sigue con los retrasos de Renfe si su web cae, buses TMB con el servicio clásico y horario estimado si un operador no ha publicado el de hoy",
+  "version": "2.13.79",
+  "notes": "Tranvías y trenes más visibles en el mapa (contorno oscuro) y preparada la fuente oficial del TRAM",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.78/busbcn-web-2.13.78.zip",
-  "checksum": "f8a7f8911e17613f3e877827d3a4cbc571285f45a52d911f0457afdbda17355a",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.78/BusMet-v2.13.78.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.79/busbcn-web-2.13.79.zip",
+  "checksum": "83698b341d03185a2187a8229c324ca381d50baee9e1da64e45c8fd73d723b52",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.79/BusMet-v2.13.79.apk"
 }
