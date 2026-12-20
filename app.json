@@ -1,8 +1,8 @@
 {
-  "version": "2.13.82",
-  "notes": "Al abrir una línea de tren, metro o TRAM se resalta su recorrido entero (p. ej. R4 Manresa–Sant Vicenç)",
+  "version": "2.13.83",
+  "notes": "El recorrido entero de la línea se resalta también en los buses con muchas variantes",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.82/busbcn-web-2.13.82.zip",
-  "checksum": "f674e3162bee356132e1b3fa5f62ce1f9e93ffb2c3cd2e029cea0f9a68ee1662",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.82/BusMet-v2.13.82.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.83/busbcn-web-2.13.83.zip",
+  "checksum": "79ddfee1b098145298c0c3a2cbe9128f2c8590155a8434c5a1ef4c8049fe732c",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.83/BusMet-v2.13.83.apk"
 }
