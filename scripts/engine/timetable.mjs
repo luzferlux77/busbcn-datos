@@ -36,6 +36,11 @@ import { dayNumber, madridParts, ymdNumber } from './time.mjs';
                         
                
                 
+     
+                                                                                                           
+                                                                                                        
+     
+               
  
 
                           
@@ -78,6 +83,9 @@ export function profiles(p           )                      {
 
 /** ¿circula el servicio `si` el día `day` (número de día)? */
 export function serviceRuns(cal       , si        , day        )          {
+  // pasado el último día con horario oficial (el operador aún no ha publicado el nuevo, o la app lleva mucho sin
+  // poner al día la red): el mismo día de la semana de la última semana publicada, mejor que dejar la parada vacía
+  if (cal.end !== undefined && day > cal.end) day -= 7 * Math.ceil((day - cal.end) / 7);
   const mask = cal.svc[si];
   const i = day - ymdNumber(cal.base);
   return !!mask && i >= 0 && i < mask.length && mask[i] === '1';

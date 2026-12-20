@@ -1,8 +1,8 @@
 {
-  "version": "2.13.77",
-  "notes": "Las paradas favoritas del mapa llevan dentro el símbolo de su red (bus, M, T, R, F)",
+  "version": "2.13.78",
+  "notes": "Tiempos de respaldo: Rodalies sigue con los retrasos de Renfe si su web cae, buses TMB con el servicio clásico y horario estimado si un operador no ha publicado el de hoy",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.77/busbcn-web-2.13.77.zip",
-  "checksum": "d9e4e91e651c08cb221c6446d0d96067fd7b96c9684a7d4ae15b6cdd4381908c",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.77/BusMet-v2.13.77.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.78/busbcn-web-2.13.78.zip",
+  "checksum": "f8a7f8911e17613f3e877827d3a4cbc571285f45a52d911f0457afdbda17355a",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.78/BusMet-v2.13.78.apk"
 }
