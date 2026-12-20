@@ -1,8 +1,8 @@
 {
-  "version": "2.13.80",
-  "notes": "Arreglados los recuadros oscuros alrededor de los trenes y tranvías con el mapa alejado",
+  "version": "2.13.81",
+  "notes": "Trenes de metro, FGC y Rodalies igual de visibles que los tranvías en el mapa",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.80/busbcn-web-2.13.80.zip",
-  "checksum": "b1c6c2b62ccef53a3d83adc55762c0078458409266ae94f5a64008fa096bc657",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.80/BusMet-v2.13.80.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.81/busbcn-web-2.13.81.zip",
+  "checksum": "10acfa3a7cbbbb28c10c202a6f8dd3e8be3b856451b43b3767fef7598e3cda37",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.81/BusMet-v2.13.81.apk"
 }
