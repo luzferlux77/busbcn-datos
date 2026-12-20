@@ -1,8 +1,8 @@
 {
-  "version": "2.13.79",
-  "notes": "Tranvías y trenes más visibles en el mapa (contorno oscuro) y preparada la fuente oficial del TRAM",
+  "version": "2.13.80",
+  "notes": "Arreglados los recuadros oscuros alrededor de los trenes y tranvías con el mapa alejado",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.79/busbcn-web-2.13.79.zip",
-  "checksum": "83698b341d03185a2187a8229c324ca381d50baee9e1da64e45c8fd73d723b52",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.79/BusMet-v2.13.79.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.80/busbcn-web-2.13.80.zip",
+  "checksum": "b1c6c2b62ccef53a3d83adc55762c0078458409266ae94f5a64008fa096bc657",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.80/BusMet-v2.13.80.apk"
 }
