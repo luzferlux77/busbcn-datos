@@ -1,8 +1,8 @@
 {
-  "version": "2.13.75",
-  "notes": "El retraso va escrito debajo de los minutos («10 min tarde»), en vez de «31′+10»",
+  "version": "2.13.76",
+  "notes": "El retraso solo con el color de los minutos: verde a su hora, amarillo algo tarde, rojo muy tarde",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.75/busbcn-web-2.13.75.zip",
-  "checksum": "8e15ebdf3aa60fc98446ff4f4c81b1e43071e00e4e44960046c6ed6b7ab58c52",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.75/BusMet-v2.13.75.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.76/busbcn-web-2.13.76.zip",
+  "checksum": "f7485ff716bddc6e4429db75114253d1109c3d52f50c56cf457468a188a699f9",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.76/BusMet-v2.13.76.apk"
 }
