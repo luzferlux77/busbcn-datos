@@ -1,8 +1,8 @@
 {
-  "version": "2.13.81",
-  "notes": "Trenes de metro, FGC y Rodalies igual de visibles que los tranvías en el mapa",
+  "version": "2.13.82",
+  "notes": "Al abrir una línea de tren, metro o TRAM se resalta su recorrido entero (p. ej. R4 Manresa–Sant Vicenç)",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.81/busbcn-web-2.13.81.zip",
-  "checksum": "10acfa3a7cbbbb28c10c202a6f8dd3e8be3b856451b43b3767fef7598e3cda37",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.81/BusMet-v2.13.81.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.82/busbcn-web-2.13.82.zip",
+  "checksum": "f674e3162bee356132e1b3fa5f62ce1f9e93ffb2c3cd2e029cea0f9a68ee1662",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.82/BusMet-v2.13.82.apk"
 }
