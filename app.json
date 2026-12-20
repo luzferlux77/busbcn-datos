@@ -1,8 +1,8 @@
 {
-  "version": "2.13.76",
-  "notes": "El retraso solo con el color de los minutos: verde a su hora, amarillo algo tarde, rojo muy tarde",
+  "version": "2.13.77",
+  "notes": "Las paradas favoritas del mapa llevan dentro el símbolo de su red (bus, M, T, R, F)",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.76/busbcn-web-2.13.76.zip",
-  "checksum": "f7485ff716bddc6e4429db75114253d1109c3d52f50c56cf457468a188a699f9",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.76/BusMet-v2.13.76.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.77/busbcn-web-2.13.77.zip",
+  "checksum": "d9e4e91e651c08cb221c6446d0d96067fd7b96c9684a7d4ae15b6cdd4381908c",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.77/BusMet-v2.13.77.apk"
 }
