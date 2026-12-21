@@ -1,8 +1,8 @@
 {
-  "version": "2.13.86",
-  "notes": "Rodalies: muchos más trenes en directo (GTFS-RT de Renfe y regionales de Media Distancia)",
+  "version": "2.13.87",
+  "notes": "Rodalies: el directo de Renfe entra en las horas de paso de todas las estaciones",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.86/busbcn-web-2.13.86.zip",
-  "checksum": "d06bc388cc15fc6539cb59b340497a79304b51b282aeaf9b336bd8be98bc476b",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.86/BusMet-v2.13.86.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.87/busbcn-web-2.13.87.zip",
+  "checksum": "9f11b647162f3c9f97f301678ceec25632bdec7b53bdfba6e5dea09a3cdf0566",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.87/BusMet-v2.13.87.apk"
 }
