@@ -1,8 +1,8 @@
 {
-  "version": "2.13.85",
-  "notes": "Vehículos de la T2: número en negro para que se lea sobre el verde claro",
+  "version": "2.13.86",
+  "notes": "Rodalies: muchos más trenes en directo (GTFS-RT de Renfe y regionales de Media Distancia)",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.85/busbcn-web-2.13.85.zip",
-  "checksum": "b086de2668cb48b4a3ddb17937867372e55b6d3f371a366b435f14c3cdb216e1",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.85/BusMet-v2.13.85.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.86/busbcn-web-2.13.86.zip",
+  "checksum": "d06bc388cc15fc6539cb59b340497a79304b51b282aeaf9b336bd8be98bc476b",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.86/BusMet-v2.13.86.apk"
 }
