@@ -1,8 +1,8 @@
 {
-  "version": "2.13.87",
-  "notes": "Rodalies: el directo de Renfe entra en las horas de paso de todas las estaciones",
+  "version": "2.13.88",
+  "notes": "Batería de pruebas: bus AMB repetido, estaciones de Rodalies sin datos y 4 pruebas nuevas",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.87/busbcn-web-2.13.87.zip",
-  "checksum": "9f11b647162f3c9f97f301678ceec25632bdec7b53bdfba6e5dea09a3cdf0566",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.87/BusMet-v2.13.87.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.88/busbcn-web-2.13.88.zip",
+  "checksum": "7483acef718063af73e48e4a47e20a728173b7c9b6d396509d042022d5d33f26",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.88/BusMet-v2.13.88.apk"
 }
