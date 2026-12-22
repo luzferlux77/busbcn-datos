@@ -1,8 +1,8 @@
 {
-  "version": "2.13.94",
-  "notes": "Mejoras internas: preparado el servidor propio (puntualidad real, compartir el viaje y votar el vagón). De momento apagado: no cambia nada a la vista.",
+  "version": "2.13.95",
+  "notes": "Si la app se ha actualizado sola pero falta instalar la APK nueva, ahora lo dice y te la ofrece en Favoritas y en Ajustes (hace falta para el widget y para el aviso de salir con la app cerrada).",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.94/busbcn-web-2.13.94.zip",
-  "checksum": "18194a56cf0aa33c2ab1321f3e73acb58cc5a6b738c171af3b3c37e4bf20d112",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.94/BusMet-v2.13.94.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.95/busbcn-web-2.13.95.zip",
+  "checksum": "f8c75887a859887bccaf142e59c6cde210f9a15bceb455101b1dd6447891ac43",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.95/BusMet-v2.13.95.apk"
 }
