@@ -1,8 +1,8 @@
 {
-  "version": "2.13.92",
-  "notes": "Aviso «Sal ahora» en Mis trayectos: con la app cerrada mira en directo tu bus, metro, tranvía o tren y te dice a qué hora salir y por qué línea ir hoy. Widget para la pantalla de inicio con los próximos minutos de tus paradas favoritas (hace falta instalar la APK nueva).",
+  "version": "2.13.93",
+  "notes": "Buses que sustituyen a trenes: en el mapa y al abrir la línea, los tramos con muy pocos buses al día se ven más finos (R3 Bus al norte de Vic).",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.92/busbcn-web-2.13.92.zip",
-  "checksum": "29245659008005de4794b82531d549052e8d47daaf29e804027ec1c4da6bbdf7",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.92/BusMet-v2.13.92.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.93/busbcn-web-2.13.93.zip",
+  "checksum": "6840710f8f215481e43f5cf423c4f2be9df871545bf1c66ccd634dee3b83a5d2",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.93/BusMet-v2.13.93.apk"
 }

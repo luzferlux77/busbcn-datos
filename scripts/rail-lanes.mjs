@@ -8,6 +8,7 @@
 const STEP = 25; // m entre muestras
 const NEAR = 22; // m: a menos de esto y en paralelo, comparten vía
 const CELL = 40; // m: celdas de la rejilla
+const FEW = 10; // viajes al día (los dos sentidos): con estos o menos, el tramo se dibuja más fino
 const MIN_RUN = 8; // muestras (~200 m): tramos más cortos se juntan con el anterior (cruces, entradas a estaciones)
 
 const decode = (s) => {
@@ -30,14 +31,26 @@ const decode = (s) => {
   return pts;
 };
 
+/** ¿pasa este recorrido (en metros) a menos de 60 m del punto? */
+const passes = (c, p) => {
+  for (let i = 1; i < c.length; i++) {
+    const [ax, ay] = c[i - 1], x = c[i][0] - ax, y = c[i][1] - ay, L = x * x + y * y;
+    const t = L ? Math.max(0, Math.min(1, ((p.x - ax) * x + (p.y - ay) * y) / L)) : 0;
+    if (Math.hypot(p.x - ax - x * t, p.y - ay - y * t) < 60) return true;
+  }
+  return false;
+};
+
 /**
  * @param {[number, string][]} rail  [índice de línea, polilínea]
  * @param {{ op: string, short: string }[]} lines
  * @param {(pts: [number, number][]) => string} encode
  * @param {(pts: [number, number][], tol: number) => [number, number][]} simplify
- * @returns {Array<[number, string] | [number, string, number, number]>}
+ * @param {Map<number, [string, number][]>} [trips]  líneas en las que marcar los tramos con muy pocos viajes: sus
+ *   recorridos (polilínea) y cuántos viajes hace cada uno al día
+ * @returns {Array<[number, string] | [number, string, number, number] | [number, string, number, number, 1]>}
  */
-export function railLanes(rail, lines, encode, simplify) {
+export function railLanes(rail, lines, encode, simplify, trips = new Map()) {
   const lat0 = 41.4;
   const KX = 111320 * Math.cos((lat0 * Math.PI) / 180), KY = 110540;
   const xy = ([la, lo]) => [lo * KX, la * KY];
@@ -75,10 +88,22 @@ export function railLanes(rail, lines, encode, simplify) {
     return out;
   };
 
+  // 2) tramos con muy pocos viajes al día (R3 Bus al norte de Vic: 10 o menos, y 400 cerca de Barcelona). Se comparan
+  // con el tramo más servido de su línea: una con pocos buses en todo el recorrido no sale a trozos
+  const few = new Map();
+  for (const [li, pats] of trips) {
+    const P = pats.map(([poly, n]) => ({ n, c: decode(poly).map(xy) }));
+    const ts = tracks.filter((t) => t.li === li);
+    const counts = ts.map((t) => t.s.map((p) => P.reduce((sum, q) => sum + (passes(q.c, p) ? q.n : 0), 0)));
+    const max = counts.flat().reduce((a, b) => Math.max(a, b), 0);
+    const limit = max <= FEW ? FEW : Math.min(FEW, max / 5);
+    ts.forEach((t, i) => few.set(t, counts[i].map((n) => n <= limit)));
+  }
+
   // 3) en cada muestra, qué líneas van por la misma vía (cerca y en paralelo)
   const out = [];
   for (const t of tracks) {
-    const keys = t.s.map((p) => {
+    const keys = t.s.map((p, i) => {
       const set = new Set([t.li]);
       for (const o of around(p.x, p.y)) {
         if (o.li === t.li || set.has(o.li)) continue;
@@ -88,7 +113,7 @@ export function railLanes(rail, lines, encode, simplify) {
         if (Math.hypot(o.p.x - p.x, o.p.y - p.y) <= NEAR) set.add(o.li);
       }
       const g = [...set].sort((a, b) => rank.get(a) - rank.get(b));
-      return g.length > 1 ? g.join(',') : '';
+      return (g.length > 1 ? g.join(',') : '') + (few.get(t)?.[i] ? '|' : '');
     });
     // 4) tramos con el mismo grupo; los muy cortos se juntan con el de antes (o el de después, al principio)
     const runs = [];
@@ -115,8 +140,9 @@ export function railLanes(rail, lines, encode, simplify) {
       const pts = simplify(t.s.slice(Math.max(0, r.a - (r.a ? 1 : 0)), r.b + 1).map((p) => ll([p.x, p.y])), 0.00001);
       if (pts.length < 2) continue;
       const poly = encode(pts);
-      if (!r.k) {
-        out.push([t.li, poly]);
+      const [group, thin] = r.k.split('|');
+      if (!group) {
+        out.push(thin === undefined ? [t.li, poly] : [t.li, poly, 0, 1, 1]);
         continue;
       }
       // el orden de los carriles, siempre respecto al mismo sentido del pasillo (hacia el este; si va casi de norte a sur,
@@ -124,10 +150,10 @@ export function railLanes(rail, lines, encode, simplify) {
       const A = t.s[r.a], B = t.s[r.b];
       const cx = B.x - A.x, cy = B.y - A.y;
       const sign = Math.abs(cx) >= Math.abs(cy) * 0.2 ? Math.sign(cx) || 1 : Math.sign(cy) || 1;
-      const g = r.k.split(',').map(Number);
+      const g = group.split(',').map(Number);
       const n = g.length, k = g.indexOf(t.li);
       const w = n <= 3 ? 1 : Math.max(0.45, 3 / n);
-      out.push([t.li, poly, Math.round((k - (n - 1) / 2) * w * sign * 100) / 100, Math.round(w * 100) / 100]);
+      out.push([t.li, poly, Math.round((k - (n - 1) / 2) * w * sign * 100) / 100, Math.round(w * 100) / 100, ...(thin === undefined ? [] : [1])]);
     }
   }
   return out;

@@ -1273,12 +1273,18 @@ async function main() {
   const cover = {};
   for (const [op, i] of Object.entries(coverIdx)) if (i < CAL.days.length - 1) cover[op] = i < 0 ? CAL.base : ymd(CAL.days[i]);
   console.log(`Horarios: ventana ${CAL.base} + ${CAL.days.length} días${Object.keys(cover).length ? ` · acaban antes: ${Object.entries(cover).map(([o, d]) => `${o} ${d}`).join(', ')}` : ' · todos los operadores la cubren entera'}`);
+  // buses que sustituyen a un tren: cuántos hace al día cada recorrido (el día que más)
+  const roadTrips = new Map(byRoad.map(({ json, li }) => [li, json.patterns.map((p) => {
+    const perDay = [];
+    for (const [svc, ...starts] of p.t ?? []) [...json.cal.svc[svc]].forEach((on, i) => on === '1' && (perDay[i] = (perDay[i] ?? 0) + starts.length));
+    return [p.p, perDay.reduce((a, b) => Math.max(a, b), 0)];
+  })]));
   const index = {
     v: 1,
     generated: new Date().toISOString(),
     lines: lines.map((l) => [l.id, l.op, l.short, l.long, l.color, l.text, l.url, l.heads || [], l.mode || 'bus']),
     // líneas que comparten vía: cada una en su carril, una al lado de otra
-    rail: railLanes(rail, lines, encodePolyline, simplify),
+    rail: railLanes(rail, lines, encodePolyline, simplify, roadTrips),
     stops: stopList,
     plat,
     ambStopKey,
