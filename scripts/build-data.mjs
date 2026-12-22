@@ -3,6 +3,7 @@
 // Variables opcionales: TMB_APP_ID / TMB_APP_KEY (descarga el GTFS oficial de TMB
 // en lugar del espejo público de Mobility Database).
 import { railLanes } from './rail-lanes.mjs';
+import { analyse, learn, loadBank, numYmd, repair, saveBank, showDays } from './calendario.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -969,6 +970,7 @@ async function main() {
   const ambPatterns = {}; // prefijo trip_id AMB (4 segmentos) -> [lineIdx, patternIdx]
   let shapeBytes = 0;
   const fileHashes = {}; // fichero de línea -> huella
+  const pending = []; // ficheros de línea, a falta de revisar el calendario
   const coverIdx = {}; // operador -> último día de la ventana con algún viaje (hasta dónde llega su horario oficial)
   const rail = []; // trazado de metro y tranvía para dibujar la red completa en el mapa
   /** estación → línea → suma de las posiciones de su andén (para la media) */
@@ -1176,11 +1178,10 @@ async function main() {
         if (feed.tripIds) o.ti = groups.map(([, trips]) => trips.map(([, id]) => (feed.op === 'renfe' ? (String(id).trim().match(/^\d{4}[A-Z](\d+)/)?.[1] ?? '') : id.split('|').pop())));
       });
       lines[li].heads = out.map((o) => o.h); // después de los horarios: pueden haberse añadido variantes
-      const lineJson = JSON.stringify({ id: P + routeId, patterns: out, cal: { base: CAL.base, svc: [...svcIdx.keys()].map((sid) => feed.svcMasks.get(sid)) } });
+      const line = { id: P + routeId, patterns: out, cal: { base: CAL.base, svc: [...svcIdx.keys()].map((sid) => feed.svcMasks.get(sid)) } };
       for (const sid of svcIdx.keys()) coverIdx[feed.op] = Math.max(coverIdx[feed.op] ?? -1, feed.svcMasks.get(sid)?.lastIndexOf('1') ?? -1);
       const lineName = `${P.replace(':', '_')}${routeId.replace(/[^\w.-]/g, '_')}.json`;
-      writeFileSync(join(OUT, 'lines', lineName), lineJson);
-      fileHashes[lineName] = shortHash(lineJson);
+      pending.push({ id: line.id, group: P, json: line, name: lineName, li });
 
       if (feed.op === 'amb' && feed.mode === 'bus') {
         // mapear cada trip_id (sin el último segmento) a su patrón
@@ -1200,6 +1201,38 @@ async function main() {
     }
   }
   console.log(`Recorridos: ${Math.round(shapeBytes / 1024)} KB codificados · ajustados a calles: ${matchStats.ok} (${matchStats.partial} por tramos) · se mantiene el oficial en ${matchStats.kept}`);
+
+  // --- Días sin servicio que los ficheros oficiales traen por error: se rellenan y se marcan (calendario.mjs) ---
+  const bankFile = join(CACHE, 'banco.zip');
+  const bank = loadBank(bankFile, join(import.meta.dirname, '..', 'seed', 'banco.zip'));
+  const an = analyse(pending, bank);
+  // un fichero al que le faltan muchas líneas de golpe viene roto: no se publica una red a medias
+  for (const [g, { base, n }] of an.groups) {
+    const known = Object.entries(bank.lines).filter(([id, e]) => id.startsWith(g) && e.last >= numYmd(base)).length;
+    const now = pending.filter((x) => x.group === g && an.lines.get(x.id).last >= 0).length;
+    if (known >= 5 && now < 0.7 * known) throw new Error(`${g} solo trae horario de ${now} líneas de las ${known} que tenía (${n.length} días mirados)`);
+  }
+  learn(pending, bank, an);
+  const fixed = repair(pending, bank, {
+    an,
+    hasStop: (c) => stops.has(c),
+    onStops: (id, codes) => {
+      const { li } = pending.find((x) => x.id === id);
+      for (const c of codes) stops.get(c)?.lines.add(li);
+    },
+  });
+  for (const [t, m] of [['Días que faltaban', fixed.days], ['Festivos que venían como laborables', fixed.holidays], ['Líneas que se cortaban', fixed.cut]])
+    for (const [k, d] of m) console.log(`🩹 ${t} · ${k} ${lines.find((l) => l.id === k)?.short ?? ''}: ${showDays(d)} (horario estimado)`);
+  for (const [k, d] of fixed.unfilled) console.warn(`   ⚠️ ${k} sin horario y sin nada con que rellenarlo: ${showDays(d)}`);
+  saveBank(bank, bankFile);
+  const estBy = new Map(); // días estimados → líneas
+  for (const { json, name, li } of pending) {
+    lines[li].heads = json.patterns.map((o) => o.h);
+    const text = JSON.stringify(json);
+    writeFileSync(join(OUT, 'lines', name), text);
+    fileHashes[name] = shortHash(text);
+    if (json.cal.est) estBy.set(json.cal.est, [...(estBy.get(json.cal.est) ?? []), li]);
+  }
 
   // --- Fichero principal ---
   // estaciones con andenes separados: el punto de cada línea, sobre su línea a la altura de su andén (si está a más de
@@ -1236,6 +1269,8 @@ async function main() {
     places: [], // las estaciones de metro ya son paradas buscables
     files: fileHashes,
     ...(Object.keys(cover).length ? { cover } : {}),
+    // días con horario estimado: primer día de la ventana y, por cada calendario distinto, sus días en 0/1 y sus líneas
+    ...(estBy.size ? { est: { base: CAL.base, days: [...estBy] } } : {}),
     xfer,
   };
   mkdirSync(OUT, { recursive: true });

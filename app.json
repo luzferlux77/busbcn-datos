@@ -1,8 +1,8 @@
 {
-  "version": "2.13.88",
-  "notes": "Batería de pruebas: bus AMB repetido, estaciones de Rodalies sin datos y 4 pruebas nuevas",
+  "version": "2.13.89",
+  "notes": "Horarios más robustos: si el operador publica mal un día, se usa el último horario bueno y se avisa. Los horarios nuevos entran solos, sin reabrir la app. Las líneas de tren se ven también con el mapa alejado.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.88/busbcn-web-2.13.88.zip",
-  "checksum": "7483acef718063af73e48e4a47e20a728173b7c9b6d396509d042022d5d33f26",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.88/BusMet-v2.13.88.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.89/busbcn-web-2.13.89.zip",
+  "checksum": "dd9f308650ad6b31bf65d3c602a4a69cc918fd175383fa73adbf87f81678b264",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.89/BusMet-v2.13.89.apk"
 }

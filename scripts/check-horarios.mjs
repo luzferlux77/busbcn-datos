@@ -11,6 +11,7 @@
 // También corre cada noche en el repositorio de datos (GitHub), después de regenerar la red: allí no hay código de
 // la app ni vite, así que usa la copia del motor que deja `npm run release` en scripts/engine/. Los GTFS se leen de
 // CACHE_DIR si está definida.
+import { isHolidayAll } from './calendario.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -138,6 +139,12 @@ const WINDOWS = [
 ];
 const inWin = (m) => WINDOWS.some(([a, b]) => m >= a && m < b);
 
+/** ¿es estimado el horario de la línea ese día (número de día)? */
+function estimated(lineId, day) {
+  const cal = lineJson(lineId)?.cal;
+  return !!cal?.est && cal.est[day - dayNum(cal.base)] === '1';
+}
+
 /** salidas oficiales: Map(línea → Map(parada → [minutos])) para el día `ymd` */
 function reference(name, ymd) {
   const c = CFG[name];
@@ -167,13 +174,15 @@ function reference(name, ymd) {
   // días de servicio que pueden caer en las franjas: el anterior (horas de más de 24:00), el mismo y el siguiente
   const d0 = dayNum(ymd);
   const days = [-1, 0, 1].map((sh) => [sh, numYmd(d0 + sh)]);
+  // los días con horario estimado (huecos y festivos mal puestos del fichero oficial, scripts/calendario.mjs) no se
+  // comparan con él: precisamente son los que trae mal. De ellos responde la comprobación de cobertura, al final
   const trips = new Map();
   const seenTrip = new Set();
   for (const t of rows(zip, 'trips.txt', c.pre?.trips)) {
     const line = routes.get(t.route_id);
     if (!line || !lineIds.has(line) || seenTrip.has(t.trip_id)) continue;
     seenTrip.add(t.trip_id);
-    const shifts = days.filter(([, y]) => runs(t.service_id, y)).map(([sh]) => sh);
+    const shifts = days.filter(([sh, y]) => runs(t.service_id, y) && !estimated(line, d0 + sh)).map(([sh]) => sh);
     trips.set(t.trip_id, { line, shifts, st: [] });
   }
   for (const s of rows(zip, 'stop_times.txt', c.pre?.stop_times)) {
@@ -238,7 +247,7 @@ function app(lineId, code, ymd, arrivals = false) {
   for (const p of d.patterns) {
     const idxs = p.s.flatMap((c, k) => (c === code ? [k] : []));
     if (!idxs.length) continue;
-    for (const sh of [-1, 0, 1])
+    for (const sh of [-1, 0, 1].filter((x) => !estimated(lineId, d0 + x)))
       for (const tr of TT.tripsOn(p, d.cal, d0 + sh))
         for (const idx of idxs) {
           if (arrivals ? !TT.alightsAt(tr, idx) : !TT.boardsAt(tr, idx)) continue;
@@ -335,12 +344,53 @@ for (const ymd of dates) {
     bad += s.off + s.missing + s.extra;
     // todos estos transportes circulan cada día del año: sin ninguna salida, el horario oficial está caducado o
     // incompleto (y la app enseñaría las paradas vacías)
-    if (!s.ref) {
+    const guessed = net.lines.filter(([id]) => id.startsWith(CFG[name].P) && estimated(id, dayNum(ymd))).length;
+    if (guessed) console.log(`   🩹 ${name}: ${guessed} líneas con horario estimado ese día`);
+    if (!s.ref && !guessed) {
       console.log(`   ⚠️  ${name}: ninguna salida en el GTFS oficial ese día (¿horario caducado o incompleto?)`);
       bad++;
     }
   }
 }
+// ---------- cobertura ----------
+// Comparar con el fichero oficial no basta: si el fichero trae un sábado sin buses, la copia es exacta y la app se
+// queda vacía. Aquí se miran todos los días que vienen con el motor de la app: ninguno puede tener muchos menos (ni
+// muchos más, en festivo) viajes que los demás de su tipo.
+{
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
+  const today = dayNum(`${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`);
+  const per = new Map(); // red → viajes por día
+  let base = 0;
+  for (const [id] of net.lines) {
+    const d = lineJson(id);
+    if (!d?.cal) continue;
+    const g = id.slice(0, id.indexOf(':') + 1);
+    base = dayNum(d.cal.base);
+    const len = Math.max(...d.cal.svc.map((m) => m.length));
+    if (!per.has(g)) per.set(g, new Array(len).fill(0));
+    const n = per.get(g);
+    for (const p of d.patterns) for (let i = 0; i < len; i++) n[i] += TT.tripsOn(p, d.cal, base + i).length;
+  }
+  const mid = (a) => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0);
+  for (const [g, n] of per) {
+    const wd = (i) => new Date((base + i) * 86400000).getUTCDay();
+    const work = mid(n.filter((x, i) => wd(i) % 6 && x)), rest = mid(n.filter((x, i) => wd(i) === 0 && x));
+    const weird = [];
+    n.forEach((x, i) => {
+      if (base + i < today) return;
+      const holiday = isHolidayAll(base + i);
+      const min = 0.4 * (wd(i) % 6 && !holiday ? work : rest);
+      if (x < min || !x || (holiday && rest && x > 1.5 * rest)) weird.push([i, x]);
+    });
+    if (!weird.length) continue;
+    // en las dos próximas semanas, error (no se publica); más allá, aviso: el fichero todavía puede completarse
+    const near = weird.filter(([i]) => base + i < today + 14);
+    console.log(`${near.length ? '❌' : '⚠️ '} cobertura ${g} laborable ${work}, domingo ${rest} · días raros: ${weird.slice(0, 8).map(([i, x]) => `${numYmd(base + i)} (${x})`).join(', ')}`);
+    bad += near.length;
+  }
+  console.log(`Cobertura: ${per.size} redes miradas día a día`);
+}
+
 const pct = (x) => ((100 * x) / Math.max(1, total.ref)).toFixed(2) + '%';
 console.log(`TOTAL salidas ${total.ref} · exactas ${pct(total.exact)} · ±1 min ${pct(total.off1)} · desfasadas >1 min ${pct(total.off)} · faltan ${pct(total.missing)} · sobran ${total.extra} · llegadas ${total.arr ?? 0} (distintas ${total.arrBad ?? 0})`);
 await vite?.close();
