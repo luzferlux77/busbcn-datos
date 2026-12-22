@@ -100,10 +100,10 @@ const CFG = {
   tmb: { zip: 'tmb.zip', P: 't:', types: ['3', '700'], bus: true },
   amb: { zip: 'amb.zip', P: 'a:', types: ['3', '700'], bus: true },
   metro: { zip: 'tmb.zip', P: 'm:', types: ['1', '7'], prefix: 'M', codeOf: (id) => id.replace(/^\D+/, '') },
-  tram0: { zip: 'tram0.zip', P: 'r0:', types: ['0', '2', '900'], prefix: 'T', codeOf: (id) => id.replace(/^\D+/, '') },
-  tram1: { zip: 'tram1.zip', P: 'r1:', types: ['0', '2', '900'], prefix: 'T', codeOf: (id) => id.replace(/^\D+/, '') },
-  renfe: { zip: 'renfe.zip', P: 'rod:', types: ['2'], prefix: 'R', codeOf: (id) => id.replace(/^0+(?=\d)/, ''), groupShort: true, route: (r) => r.route_id.startsWith('51T'), pre: { trips: (l) => l.startsWith('51T'), stop_times: (l) => l.startsWith('51') } },
-  fgc: { zip: 'fgc.zip', P: 'fgc:', types: ['1', '2', '7'], prefix: 'F', codeOf: (id) => id },
+  tram0: { zip: 'tram0.zip', P: 'r0:', types: ['0', '2', '900'], road: ['3', '700'], prefix: 'T', codeOf: (id) => id.replace(/^\D+/, '') },
+  tram1: { zip: 'tram1.zip', P: 'r1:', types: ['0', '2', '900'], road: ['3', '700'], prefix: 'T', codeOf: (id) => id.replace(/^\D+/, '') },
+  renfe: { zip: 'renfe.zip', P: 'rod:', types: ['2'], road: ['3', '700'], prefix: 'R', codeOf: (id) => id.replace(/^0+(?=\d)/, ''), groupShort: true, route: (r) => r.route_id.startsWith('51T'), pre: { trips: (l) => l.startsWith('51T'), stop_times: (l) => l.startsWith('51') } },
+  fgc: { zip: 'fgc.zip', P: 'fgc:', types: ['1', '2', '7'], road: ['3', '700'], prefix: 'F', codeOf: (id) => id },
 };
 const feedNames = FEEDS.flatMap((f) => (f === 'tram' ? ['tram0', 'tram1'] : [f]));
 
@@ -152,8 +152,9 @@ function reference(name, ymd) {
   const runs = serviceDays(zip);
   const routes = new Map();
   for (const r of rows(zip, 'routes.txt')) {
-    if (!c.types.includes(r.route_type) || (c.route && !c.route(r))) continue;
-    routes.set(r.route_id, c.P + (c.groupShort ? r.route_short_name || r.route_id : r.route_id));
+    const byRoad = !!c.road?.includes(r.route_type); // buses que sustituyen a un tren: línea aparte (rod:R3-BUS)
+    if ((!c.types.includes(r.route_type) && !byRoad) || (c.route && !c.route(r))) continue;
+    routes.set(r.route_id, c.P + (c.groupShort ? r.route_short_name || r.route_id : r.route_id) + (byRoad ? '-BUS' : ''));
   }
   const stops = new Map(), parents = new Map();
   const all = [...rows(zip, 'stops.txt')];
@@ -363,7 +364,7 @@ for (const ymd of dates) {
   let base = 0;
   for (const [id] of net.lines) {
     const d = lineJson(id);
-    if (!d?.cal) continue;
+    if (!d?.cal || id.endsWith('-BUS')) continue; // los buses de unas obras empiezan y acaban cuando toca
     const g = id.slice(0, id.indexOf(':') + 1);
     base = dayNum(d.cal.base);
     const len = Math.max(...d.cal.svc.map((m) => m.length));

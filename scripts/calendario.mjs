@@ -312,8 +312,9 @@ export function learn(items, bank, an = analyse(items, bank)) {
 /**
  * Rellena los huecos en los propios ficheros de línea (modifica `json`). `hasStop(código)`: ¿existe la parada?
  * `onStops(id, códigos)`: paradas de un recorrido recuperado que la línea puede no tener apuntadas.
+ * `replaced(id, día)`: ese día la sustituyen buses (vía cortada): no se alarga con su horario de antes.
  */
-export function repair(items, bank, { hasStop = () => true, onStops = () => {}, an = analyse(items, bank) } = {}) {
+export function repair(items, bank, { hasStop = () => true, onStops = () => {}, replaced = () => false, an = analyse(items, bank) } = {}) {
   const report = { days: new Map(), holidays: new Map(), cut: new Map(), unfilled: new Map(), lines: 0 };
   const note = (map, k, v) => (map.has(k) || map.set(k, new Set()), map.get(k).add(v));
   for (const { id, json } of items) {
@@ -353,6 +354,7 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
       const inHole = g.hole[i];
       if (!inHole && !wrong && !(cut && d > lastDay)) continue;
       if (cut && d > lastDay + CUT_DAYS) continue;
+      if (cut && !wrong && replaced(id, d)) continue;
       let from = donor(c, i);
       for (const alt of LIKE[c]) if (from === null) from = donor(alt, i);
       if (wrong && from) {

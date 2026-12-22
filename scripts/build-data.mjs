@@ -3,7 +3,7 @@
 // Variables opcionales: TMB_APP_ID / TMB_APP_KEY (descarga el GTFS oficial de TMB
 // en lugar del espejo público de Mobility Database).
 import { railLanes } from './rail-lanes.mjs';
-import { analyse, learn, loadBank, numYmd, repair, saveBank, showDays } from './calendario.mjs';
+import { analyse, emptyBank, learn, loadBank, numYmd, repair, saveBank, showDays } from './calendario.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -509,6 +509,8 @@ function dist(a, b) {
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
 
 const BUS_TYPES = new Set(['3', '700']);
+/** final del id de las líneas de Rodalies que van por carretera (rod:R3-BUS) */
+const ROAD = '-BUS';
 
 /**
  * Procesa un GTFS y devuelve líneas, paradas y patrones de un modo de transporte.
@@ -529,16 +531,18 @@ function processFeed(zip, op, opt = {}) {
   const routes = new Map();
   const canon = new Map(); // route_id -> id de la línea
   for (const r of rows(zip, 'routes.txt')) {
-    if (!types.has(r.route_type)) continue;
+    // buses que sustituyen o completan a un tren (obras de la R3): línea aparte, «R3 Bus», en las mismas estaciones
+    const byRoad = !!opt.road?.has(r.route_type);
+    if (!types.has(r.route_type) && !byRoad) continue;
     if (routeFilter && !routeFilter(r)) continue;
-    const rid = groupShort ? r.route_short_name || r.route_id : r.route_id;
+    const rid = (groupShort ? r.route_short_name || r.route_id : r.route_id) + (byRoad ? ROAD : '');
     canon.set(r.route_id, rid);
     if (routes.has(rid)) continue;
     routes.set(rid, {
       id: P + rid,
       op,
-      short: r.route_short_name || r.route_id,
-      long: (r.route_long_name || '').replace(/\s*-\s*/g, ' - ').replace(/\s{2,}/g, ' '),
+      short: (r.route_short_name || r.route_id) + (byRoad && !/bus/i.test(r.route_short_name) ? ' Bus' : ''),
+      long: byRoad ? 'Servicio por carretera' : (r.route_long_name || '').replace(/\s*-\s*/g, ' - ').replace(/\s{2,}/g, ' '),
       color: (r.route_color || defColor).toUpperCase(),
       mode: r.route_type === '7' ? 'funi' : mode,
       text: (r.route_text_color || 'FFFFFF').toUpperCase(),
@@ -768,18 +772,18 @@ async function main() {
   console.log('Procesando AMB…');
   const amb = processFeed(unzipSync(new Uint8Array(ambZip)), 'amb');
   console.log('Procesando TRAM…');
-  const trams = tramZips.map((z, i) => processFeed(unzipSync(new Uint8Array(z)), 'tram', { mode: 'tram', P: `r${i}:`, types: new Set(['0', '2', '900']), keyPrefix: 'T', bit: 8, defColor: '008080', sig: true }));
+  const trams = tramZips.map((z, i) => processFeed(unzipSync(new Uint8Array(z)), 'tram', { mode: 'tram', P: `r${i}:`, types: new Set(['0', '2', '900']), road: BUS_TYPES, keyPrefix: 'T', bit: 8, defColor: '008080', sig: true }));
   console.log('Procesando Rodalies…');
   const GTFS_FILES = /^(agency|routes|trips|stops|stop_times|calendar|calendar_dates|shapes|frequencies).txt$/;
   const rodalies = processFeed(unzipSync(new Uint8Array(renfeZip), { filter: (f) => GTFS_FILES.test(f.name) }), 'renfe', {
-    mode: 'rodalies', P: 'rod:', types: new Set(['2']), keyPrefix: 'R', bit: 16, defColor: 'E2231A', match: false,
+    mode: 'rodalies', P: 'rod:', types: new Set(['2']), road: BUS_TYPES, keyPrefix: 'R', bit: 16, defColor: 'E2231A', match: false,
     routeFilter: (r) => r.route_id.startsWith('51T'), // núcleo 51 = Rodalies de Catalunya
     groupShort: true, codeOf: (id) => id.replace(/^0+(?=\d)/, ''), bbox: RAIL_AREA, sig: true, tripIds: true,
     pre: { trips: (l) => l.startsWith('51T'), stop_times: (l) => l.startsWith('51') },
   });
   console.log('Procesando FGC…');
   const fgc = processFeed(unzipSync(new Uint8Array(fgcZip), { filter: (f) => GTFS_FILES.test(f.name) }), 'fgc', {
-    mode: 'fgc', P: 'fgc:', types: new Set(['1', '2', '7']), keyPrefix: 'F', bit: 32, defColor: 'F26F21', match: false,
+    mode: 'fgc', P: 'fgc:', types: new Set(['1', '2', '7']), road: BUS_TYPES, keyPrefix: 'F', bit: 32, defColor: 'F26F21', match: false,
     codeOf: (id) => id, bbox: RAIL_AREA, sig: true, tripIds: true,
   });
   const FEEDS = [tmb, amb, metro, ...trams, rodalies, fgc];
@@ -877,7 +881,8 @@ async function main() {
         adj.get(x).set(y, d);
       }
     };
-    for (const key of feed.patternCount.keys()) {
+    for (const [key, pc] of feed.patternCount) {
+      if (pc.route.endsWith(ROAD)) continue; // un bus directo no es una vía
       const seq = (feed.patternStops.get(key) || []).slice().sort((a, b) => a[0] - b[0]);
       const keys = seq.map(([, id]) => stopIdToKey(feed, id)).filter(Boolean);
       for (let i = 1; i < keys.length; i++) add(keys[i - 1], keys[i]);
@@ -1039,8 +1044,14 @@ async function main() {
         // donde no haya vía, el trozo del trazado oficial entre esas dos estaciones (o, sin él, por estaciones)
         const shapeFallback = sh && feed.op !== 'renfe' ? shapeBetween(sh.slice().sort((a, b) => a[0] - b[0]).map(([, la, lo]) => [la, lo])) : railChain;
         const [trackNet, ...alts] = graphs;
-        const onTracks = trackNet ? trackNet.follow(stPts, shapeFallback, alts) : null;
-        if (onTracks) {
+        const byRoad = routeId.endsWith(ROAD);
+        const onTracks = trackNet && !byRoad ? trackNet.follow(stPts, shapeFallback, alts) : null;
+        if (byRoad) {
+          // de estación a estación por carretera
+          const pts = [stPts[0]];
+          for (let i = 1; i < stPts.length; i++) pts.push(...((await gapPath(`${feed.op}_bus_${stopKeys[i - 1]}_${stopKeys[i]}`, stPts[i - 1], stPts[i])) || [stPts[i]]));
+          poly = encodePolyline(simplify(pts, 0.00005));
+        } else if (onTracks) {
           poly = encodePolyline(trackNet.despike(simplify(onTracks, 0.00005), stPts));
         } else if (sh) {
           sh.sort((a, b) => a[0] - b[0]);
@@ -1064,7 +1075,7 @@ async function main() {
         shapeBytes += poly.length;
         // punto de cada estación para ESTA línea: sobre su trazado dibujado, a la altura de su andén (no el punto de la
         // estación agrupada, que puede caer sobre otra línea: Urquinaona, Catalunya, Passeig de Gràcia…)
-        if (feed.mode !== 'bus' && lineIdx.has(P + routeId)) {
+        if (feed.mode !== 'bus' && !byRoad && lineIdx.has(P + routeId)) {
           const li = lineIdx.get(P + routeId);
           const line = decodePoly5(poly);
           withKeys.forEach(([k], i) => {
@@ -1205,16 +1216,24 @@ async function main() {
   // --- Días sin servicio que los ficheros oficiales traen por error: se rellenan y se marcan (calendario.mjs) ---
   const bankFile = join(CACHE, 'banco.zip');
   const bank = loadBank(bankFile, join(import.meta.dirname, '..', 'seed', 'banco.zip'));
-  const an = analyse(pending, bank);
+  // los buses que sustituyen a un tren duran lo que diga el operador: no se guardan en el banco ni se alargan, y
+  // donde circulan ellos no se rellena el tren (el tramo está cortado de verdad, no es un fallo del fichero)
+  const regular = pending.filter((x) => !x.id.endsWith(ROAD)), byRoad = pending.filter((x) => x.id.endsWith(ROAD));
+  const roadDays = analyse(byRoad, emptyBank()).lines;
+  const an = analyse(regular, bank);
   // un fichero al que le faltan muchas líneas de golpe viene roto: no se publica una red a medias
   for (const [g, { base, n }] of an.groups) {
     const known = Object.entries(bank.lines).filter(([id, e]) => id.startsWith(g) && e.last >= numYmd(base)).length;
-    const now = pending.filter((x) => x.group === g && an.lines.get(x.id).last >= 0).length;
+    const now = regular.filter((x) => x.group === g && an.lines.get(x.id).last >= 0).length;
     if (known >= 5 && now < 0.7 * known) throw new Error(`${g} solo trae horario de ${now} líneas de las ${known} que tenía (${n.length} días mirados)`);
   }
-  learn(pending, bank, an);
-  const fixed = repair(pending, bank, {
+  learn(regular, bank, an);
+  const fixed = repair(regular, bank, {
     an,
+    replaced: (id, day) => {
+      const r = roadDays.get(id + ROAD);
+      return !!r && r.n[day - r.base] > 0;
+    },
     hasStop: (c) => stops.has(c),
     onStops: (id, codes) => {
       const { li } = pending.find((x) => x.id === id);

@@ -1,8 +1,8 @@
 {
-  "version": "2.13.89",
-  "notes": "Horarios más robustos: si el operador publica mal un día, se usa el último horario bueno y se avisa. Los horarios nuevos entran solos, sin reabrir la app. Las líneas de tren se ven también con el mapa alejado.",
+  "version": "2.13.90",
+  "notes": "Buses de sustitución de los trenes cortados por obras (R3 Bus, R13 Bus y R4 Bus), con paradas, horarios y rutas. En Ajustes, «Tiempos en directo» dice si responde cada operador.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.89/busbcn-web-2.13.89.zip",
-  "checksum": "dd9f308650ad6b31bf65d3c602a4a69cc918fd175383fa73adbf87f81678b264",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.89/BusMet-v2.13.89.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.90/busbcn-web-2.13.90.zip",
+  "checksum": "eb34ff649d678caabcd32b41d6c39b1b57faacb5f56b833ed68bfabbc857ff41",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.90/BusMet-v2.13.90.apk"
 }
