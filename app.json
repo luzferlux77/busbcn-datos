@@ -1,8 +1,8 @@
 {
-  "version": "2.13.93",
-  "notes": "Buses que sustituyen a trenes: en el mapa y al abrir la línea, los tramos con muy pocos buses al día se ven más finos (R3 Bus al norte de Vic).",
+  "version": "2.13.94",
+  "notes": "Mejoras internas: preparado el servidor propio (puntualidad real, compartir el viaje y votar el vagón). De momento apagado: no cambia nada a la vista.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.93/busbcn-web-2.13.93.zip",
-  "checksum": "6840710f8f215481e43f5cf423c4f2be9df871545bf1c66ccd634dee3b83a5d2",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.93/BusMet-v2.13.93.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.94/busbcn-web-2.13.94.zip",
+  "checksum": "18194a56cf0aa33c2ab1321f3e73acb58cc5a6b738c171af3b3c37e4bf20d112",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.94/BusMet-v2.13.94.apk"
 }
