@@ -1396,6 +1396,15 @@ async function buildPlaces() {
 // accesos (con el nombre de su calle). Con el sentido de la marcha, la app sabe si te conviene ir delante, en
 // medio o detrás para el transbordo o para la salida más cercana a tu destino.
 const METRO_BBOX = '41.20,1.85,41.65,2.40';
+// Centro real del andén donde el punto de parada de OSM queda a más de un vagón de él (medido el 22/12/2026 con el
+// dibujo de 56 andenes: en los demás, 2 m de diferencia de mediana)
+const PLATFORM_CENTER = {
+  'M6660126|L1': [41.3876, 2.16896], // Catalunya
+  'M6660324|L3': [41.37656, 2.17561], // Drassanes
+  'M6660215|L2': [41.40044, 2.17934], // Monumental
+  'M6660129|L1': [41.39475, 2.18578], // Marina
+  'FPM|L7': [41.40139, 2.14741], // Pl. Molina
+};
 const METRO_OSM_QUERY = `[out:json][timeout:180];
 rel["route"="subway"](${METRO_BBOX});
 out body;
@@ -1458,7 +1467,7 @@ async function buildStations(stops, lines) {
       if (m.type !== 'node' || !/^stop/.test(m.role)) continue;
       const n = nodes.get(m.ref);
       if (!n) continue;
-      const s = nearest(n.lat, n.lon, (x) => x.shorts.has(ref), 250);
+      const s = nearest(n.lat, n.lon, (x) => x.shorts.has(ref), 400); // en Passeig de Gràcia el andén de la L3 está a 268 m del centro de la estación
       if (!s) continue;
       const list = (slot(s.code).p[ref] ??= []);
       if (!list.some(([la, lo]) => dist([la, lo], [n.lat, n.lon]) < 8)) list.push([r5(n.lat), r5(n.lon)]);
@@ -1469,6 +1478,17 @@ async function buildStations(stops, lines) {
     const s = nearest(n.lat, n.lon, () => true, 300);
     if (!s) continue;
     slot(s.code).e.push([(n.tags.name || n.tags.ref || '').trim(), r5(n.lat), r5(n.lon), n.tags.wheelchair === 'yes' ? 1 : 0]);
+  }
+  // FGC: las S y las R paran en los mismos andenes que la L6 (Vallès) y la L8 (Llobregat); OSM solo los da como metro
+  for (const s of st)
+    for (const l of s.shorts) {
+      const p = out[s.code]?.p;
+      const twin = /^S[12]$/.test(l) ? 'L6' : /^(S[3-9]|R[56]\d?)$/.test(l) ? 'L8' : '';
+      if (p && !p[l] && p[twin]) p[l] = p[twin];
+    }
+  for (const [k, c] of Object.entries(PLATFORM_CENTER)) {
+    const [code, l] = k.split('|');
+    if (out[code]?.p[l]) out[code].p[l] = [c];
   }
   writeFileSync(join(OUT, 'stations.json'), JSON.stringify({ generated: new Date().toISOString(), st: out }));
   const withLines = Object.values(out).filter((o) => Object.keys(o.p).length).length;

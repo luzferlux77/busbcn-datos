@@ -1,8 +1,8 @@
 {
-  "version": "2.13.90",
-  "notes": "Buses de sustitución de los trenes cortados por obras (R3 Bus, R13 Bus y R4 Bus), con paradas, horarios y rutas. En Ajustes, «Tiempos en directo» dice si responde cada operador.",
+  "version": "2.13.91",
+  "notes": "Croquis del tren con el mejor vagón para tu transbordo o salida, y ocupación de los trenes de FGC",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.90/busbcn-web-2.13.90.zip",
-  "checksum": "eb34ff649d678caabcd32b41d6c39b1b57faacb5f56b833ed68bfabbc857ff41",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.90/BusMet-v2.13.90.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.91/busbcn-web-2.13.91.zip",
+  "checksum": "f7edf149174822f1f567380b59ca1ae5023e31bf2ff03007b82913b534c676ed",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.91/BusMet-v2.13.91.apk"
 }
