@@ -1,8 +1,8 @@
 {
-  "version": "2.13.91",
-  "notes": "Croquis del tren con el mejor vagón para tu transbordo o salida, y ocupación de los trenes de FGC",
+  "version": "2.13.92",
+  "notes": "Aviso «Sal ahora» en Mis trayectos: con la app cerrada mira en directo tu bus, metro, tranvía o tren y te dice a qué hora salir y por qué línea ir hoy. Widget para la pantalla de inicio con los próximos minutos de tus paradas favoritas (hace falta instalar la APK nueva).",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.91/busbcn-web-2.13.91.zip",
-  "checksum": "f7edf149174822f1f567380b59ca1ae5023e31bf2ff03007b82913b534c676ed",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.91/BusMet-v2.13.91.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.92/busbcn-web-2.13.92.zip",
+  "checksum": "29245659008005de4794b82531d549052e8d47daaf29e804027ec1c4da6bbdf7",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.92/BusMet-v2.13.92.apk"
 }
