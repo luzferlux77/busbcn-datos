@@ -44,12 +44,14 @@ jobs:
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
 
-      # copias de los GTFS de la última vez (por si una fuente oficial no responde)
+      # copias de los GTFS y de las vías de la última vez (por si una fuente no responde; las vías se renuevan cada 60 días)
       - uses: actions/cache@v6
         with:
           path: |
             cache/*.zip
             cache/pois.json
+            cache/rail-osm.json
+            cache/metro-osm.json
           key: gtfs-${{ github.run_id }}
           restore-keys: gtfs-
 

@@ -212,11 +212,23 @@ let lastQuery = 0;
  * la primera o la última parada. Antes se unían con una recta que cruzaba manzanas (L46 en Cornellà: el recorrido
  * oficial acaba 500 m antes de la última parada). Se guarda en la caché como los ajustes; null si no sale bien.
  */
+/** lo guardado de un ajuste; un fichero cortado a medias (o el fallo pasajero que guardó una versión anterior) no vale */
+function readMatch(file) {
+  try {
+    const m = JSON.parse(readFileSync(file, 'utf8'));
+    return m && !transient(m.fail) ? m : null;
+  } catch {
+    return null;
+  }
+}
+/** el servidor estaba saturado o caído (429, 5xx): no es que el recorrido no se pueda ajustar */
+const transient = (code) => code === 429 || (Number(code) >= 500 && Number(code) < 600);
+
 async function gapPath(cacheKey, a, b) {
   mkdirSync(MATCH_DIR, { recursive: true });
   const file = join(MATCH_DIR, cacheKey.replace(/[^\w.-]/g, '_') + '.json');
   const src = hashPts([a, b]);
-  let res = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  let res = readMatch(file);
   if (!res || res.src !== src) {
     if (process.argv.includes('--no-match')) return null;
     const wait = 1100 - (Date.now() - lastQuery); // máximo 1 consulta por segundo
@@ -229,6 +241,7 @@ async function gapPath(cacheKey, a, b) {
         body: JSON.stringify({ locations: [{ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] }], costing: 'bus', directions_type: 'none' }),
         signal: AbortSignal.timeout(45000),
       });
+      if (transient(r.status)) return null; // se reintenta en la próxima generación (guardarlo dejaba la recta para siempre)
       const j = await r.json();
       res = r.ok && j.trip ? { src, pts: j.trip.legs.flatMap((l) => decodePolyline6(l.shape)) } : { src, fail: j.error || r.status };
     } catch {
@@ -373,7 +386,7 @@ async function valhallaMatch(cacheKey, pts) {
   const file = join(MATCH_DIR, cacheKey.replace(/[^\w.-]/g, '_') + '.json');
   // huella del recorrido oficial: si la compañía lo cambia (línea alargada, desvío permanente…) se vuelve a ajustar
   const hash = hashPts(pts);
-  let res = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  let res = readMatch(file);
   if (res && !res.src) { res.src = hash; writeFileSync(file, JSON.stringify(res)); } // caché antigua sin huella
   if (res && res.src === hash) return res;
   if (process.argv.includes('--no-match')) return null;
@@ -389,6 +402,7 @@ async function valhallaMatch(cacheKey, pts) {
       // con plazo: un servidor colgado no deja la generación de datos parada hasta que GitHub la mata
       signal: AbortSignal.timeout(45000),
     });
+    if (transient(r.status)) return null; // saturado o caído: se reintentará, no se da por imposible
     const j = await r.json();
     res = r.ok && j.trip ? { src: hash, pts: j.trip.legs.flatMap((l) => decodePolyline6(l.shape)) } : { src: hash, fail: j.error || r.status };
   } catch {
@@ -1514,7 +1528,21 @@ const CITY_RAIL_QUERY = `[out:json][timeout:180];way["railway"~"^(narrow_gauge|s
 async function loadRailNet() {
   const cacheFile = join(CACHE, 'rail-osm.json');
   const seed = join(import.meta.dirname, '..', 'seed', 'rail-osm.json');
-  let data = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : null;
+  const read = (f) => {
+    try {
+      const j = JSON.parse(readFileSync(f, 'utf8'));
+      return Array.isArray(j?.ways) && j.ways.length ? j : null;
+    } catch {
+      return null;
+    }
+  };
+  // la copia más nueva de las dos (la de la última versión publicada también cuenta, con su fecha)
+  const kept = [read(cacheFile), read(seed)].filter(Boolean).sort((a, b) => (Date.parse(b.generated) || 0) - (Date.parse(a.generated) || 0));
+  let data = kept[0] ?? null;
+  // las de metro y tranvía van aparte: si falta su descarga, se conservan las que haya (si no, esas líneas salían con
+  // rectas de estación a estación aunque hubiera una copia buena guardada)
+  const city = kept.map((x) => x.city).filter(Boolean).sort((a, b) => (Date.parse(b.generated) || 0) - (Date.parse(a.generated) || 0))[0];
+  if (data && city) data = { ...data, city };
   const old = !data || Date.now() - Date.parse(data.generated || 0) > 60 * 864e5;
   if (old) {
     for (const url of ['https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']) {
@@ -1532,10 +1560,6 @@ async function loadRailNet() {
         console.warn('   ', e.message);
       }
     }
-  }
-  if (!data && existsSync(seed)) {
-    console.warn('   ⚠️ Se usan las vías de la última versión publicada');
-    data = JSON.parse(readFileSync(seed, 'utf8'));
   }
   if (!data) {
     console.warn('   Sin vías de tren: Rodalies se dibuja por estaciones');

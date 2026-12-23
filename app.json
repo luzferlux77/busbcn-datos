@@ -1,8 +1,8 @@
 {
-  "version": "2.13.96",
-  "notes": "TRAM: una hora imposible en los datos de un solo tranvía ya no hace desaparecer a los demás del mapa. En Favoritas, la app de Google Play avisa de que el widget llegará con su próxima actualización.",
+  "version": "2.13.97",
+  "notes": "Auditoría a fondo: el mapa encuadra bien cada línea al venir de una parada, los trenes salen al momento aunque Renfe no conteste, «Sin conexión» solo cuando de verdad no hay red, avisos y estado de la red sin esperas, el viaje se recalcula con lo que pasa a bordo, y muchos arreglos de textos, botones y traducciones",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.96/busbcn-web-2.13.96.zip",
-  "checksum": "752a816a4e79c615c0b55944585e2a58ccf3fca54a1da84e53d213bed6cd898e",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.96/BusMet-v2.13.96.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.97/busbcn-web-2.13.97.zip",
+  "checksum": "e46749ff6ca1b1767824406438b0e5cfec4f3ce1c0cb17a3497401a94a4dabb3",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.97/BusMet-v2.13.97.apk"
 }
