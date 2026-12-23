@@ -1,8 +1,8 @@
 {
-  "version": "2.13.95",
-  "notes": "Si la app se ha actualizado sola pero falta instalar la APK nueva, ahora lo dice y te la ofrece en Favoritas y en Ajustes (hace falta para el widget y para el aviso de salir con la app cerrada).",
+  "version": "2.13.96",
+  "notes": "TRAM: una hora imposible en los datos de un solo tranvía ya no hace desaparecer a los demás del mapa. En Favoritas, la app de Google Play avisa de que el widget llegará con su próxima actualización.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.95/busbcn-web-2.13.95.zip",
-  "checksum": "f8c75887a859887bccaf142e59c6cde210f9a15bceb455101b1dd6447891ac43",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.95/BusMet-v2.13.95.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.96/busbcn-web-2.13.96.zip",
+  "checksum": "752a816a4e79c615c0b55944585e2a58ccf3fca54a1da84e53d213bed6cd898e",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.96/BusMet-v2.13.96.apk"
 }

@@ -32,6 +32,19 @@ export function madridDateStr(ms = Date.now())         {
   return `${f.year}${String(f.month).padStart(2, '0')}${String(f.day).padStart(2, '0')}`;
 }
 
+/**
+ * Hora de un directo (segundos) → ms: la primera de `secs` que sea posible, a menos de dos días de ahora; 0 si ninguna.
+ * El TRAM manda el número máximo (9·10¹⁸) cuando no sabe la hora de la última parada: no es ni una fecha.
+ */
+export function feedMs(...secs           )         {
+  const now = Date.now();
+  for (const s of secs) {
+    const t = Number(s ?? 0) * 1000;
+    if (t > 0 && Math.abs(t - now) < 2 * 86400000) return t;
+  }
+  return 0;
+}
+
 /** hora sin zona de un servicio de Barcelona → instante (si trae zona, se respeta) */
 export function parseMadridLocal(s                )         {
   if (!s) return NaN;
