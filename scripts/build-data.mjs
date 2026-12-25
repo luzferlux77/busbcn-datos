@@ -3,7 +3,7 @@
 // Variables opcionales: TMB_APP_ID / TMB_APP_KEY (descarga el GTFS oficial de TMB
 // en lugar del espejo público de Mobility Database).
 import { railLanes } from './rail-lanes.mjs';
-import { analyse, emptyBank, learn, loadBank, numYmd, repair, saveBank, showDays } from './calendario.mjs';
+import { analyse, emptyBank, goneLines, learn, loadBank, numYmd, repair, retire, saveBank, showDays } from './calendario.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +28,17 @@ const RAIL_AREA = [40.5, 0.15, 42.95, 3.35];
 const TMB_GTFS = process.env.TMB_APP_ID
   ? `https://api.tmb.cat/v1/static/datasets/gtfs.zip?app_id=${process.env.TMB_APP_ID}&app_key=${process.env.TMB_APP_KEY}`
   : 'https://files.mobilitydatabase.org/mdb-2359/latest.zip';
+
+/** días que tiene la red que hay publicada ahora (null: no se sabe) */
+async function publishedDays() {
+  try {
+    const r = await fetch(`https://luzferlux77.github.io/busbcn-datos/data/version.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15000) });
+    const t = r.ok ? Date.parse((await r.json()).generated) : NaN;
+    return Number.isFinite(t) ? (Date.now() - t) / 864e5 : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Descarga un GTFS. `check(buf)` comprueba que trae lo que necesitamos: a veces una fuente oficial responde bien
@@ -1240,6 +1251,18 @@ async function main() {
     const known = Object.entries(bank.lines).filter(([id, e]) => id.startsWith(g) && e.last >= numYmd(base)).length;
     const now = regular.filter((x) => x.group === g && an.lines.get(x.id).last >= 0).length;
     if (known >= 5 && now < 0.7 * known) throw new Error(`${g} solo trae horario de ${now} líneas de las ${known} que tenía (${n.length} días mirados)`);
+  }
+  // líneas que tenían horario y hoy no vienen. Alguna puede retirarse; muchas a la vez es un fichero incompleto: no se
+  // publica (sigue la red de ayer y salta el aviso). Si a los 3 días sigue igual, es que las han quitado de verdad
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  for (const { group, known, gone, tooMany } of goneLines(bank, new Set(regular.filter((x) => an.lines.get(x.id).last >= 0).map((x) => x.id)), today)) {
+    const text = `${group} ya no trae ${gone.length} de las ${known} líneas que tenían horario: ${gone.join(', ')}`;
+    if (tooMany) {
+      const days = await publishedDays();
+      if (!(days > 3)) throw new Error(`${text}. No se publica (la red publicada tiene ${days === null ? '?' : days.toFixed(1)} días)`);
+    }
+    console.warn(`   ⚠️ ${text}`);
+    retire(bank, gone, today);
   }
   learn(regular, bank, an);
   const fixed = repair(regular, bank, {

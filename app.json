@@ -1,8 +1,8 @@
 {
-  "version": "2.13.97",
-  "notes": "Auditoría a fondo: el mapa encuadra bien cada línea al venir de una parada, los trenes salen al momento aunque Renfe no conteste, «Sin conexión» solo cuando de verdad no hay red, avisos y estado de la red sin esperas, el viaje se recalcula con lo que pasa a bordo, y muchos arreglos de textos, botones y traducciones",
+  "version": "2.13.98",
+  "notes": "Auditoría independiente: en metro la app ya sabe que has subido y te avisa para bajar; el planificador no pierde la mejor ruta al medir los caminos a pie; los cortes de festivos se aplican; «Ver dónde viene» sigue tu sentido; y se dice «Final de línea» donde solo se baja.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.97/busbcn-web-2.13.97.zip",
-  "checksum": "e46749ff6ca1b1767824406438b0e5cfec4f3ce1c0cb17a3497401a94a4dabb3",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.97/BusMet-v2.13.97.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.98/busbcn-web-2.13.98.zip",
+  "checksum": "a3df400aafb307a24cf28169729525039c7238db012b1b76bf7c8761796e4106",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.98/BusMet-v2.13.98.apk"
 }

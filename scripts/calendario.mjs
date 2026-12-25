@@ -165,7 +165,7 @@ function addService(j, day, mask, hasStop) {
 
 // ---------- banco ----------
 
-export const emptyBank = () => ({ v: 1, groups: {}, lines: {} });
+export const emptyBank = () => ({ v: 1, groups: {}, lines: {}, retired: {} });
 
 /** guarda un día suelto en la entrada del banco de la línea; los días iguales se guardan una vez */
 function storeDay(entry, day) {
@@ -217,6 +217,7 @@ export function loadBank(...files) {
       const b = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(f)))['banco.json']));
       if (b.v !== 1) continue;
       for (const [g, cls] of Object.entries(b.groups)) for (const [c, x] of Object.entries(cls)) if (!(bank.groups[g]?.[c]?.at >= x.at)) (bank.groups[g] ??= {})[c] = x;
+      Object.assign(bank.retired, b.retired);
       for (const [id, e] of Object.entries(b.lines)) {
         const cur = bank.lines[id];
         if (!cur) {
@@ -236,6 +237,27 @@ export function loadBank(...files) {
 
 export function saveBank(bank, file) {
   writeFileSync(file, zipSync({ 'banco.json': strToU8(JSON.stringify(bank)) }, { level: 9 }));
+}
+
+/**
+ * Líneas del banco con horario vigente el día `today` (aaaammdd) que ya no vienen en los ficheros (`have`: las que sí), por
+ * operador. `tooMany`: más de una y más del 5 %. Las que sustituyen a un tren cortado no cuentan (van y vienen).
+ */
+export function goneLines(bank, have, today) {
+  const by = new Map();
+  for (const [id, e] of Object.entries(bank.lines)) {
+    if (!(e.last >= today) || bank.retired[id]) continue;
+    const group = id.slice(0, id.indexOf(':') + 1);
+    const g = by.get(group) ?? by.set(group, { group, known: 0, gone: [] }).get(group);
+    g.known++;
+    if (!have.has(id)) g.gone.push(id);
+  }
+  return [...by.values()].filter((g) => g.gone.length).map((g) => ({ ...g, tooMany: g.gone.length > Math.max(1, Math.round(g.known * 0.05)) }));
+}
+
+/** esas líneas ya no existen: se dejan de echar en falta (si vuelven, se aprenden otra vez) */
+export function retire(bank, ids, day) {
+  for (const id of ids) bank.retired[id] = day;
 }
 
 // ---------- análisis de la ventana ----------
@@ -292,6 +314,7 @@ export function learn(items, bank, an = analyse(items, bank)) {
     if (L.last < 0) continue; // sin ningún viaje oficial: se queda lo que hubiera
     const e = (bank.lines[id] ??= { last: '', pats: [], scheds: [], cls: {} });
     e.last = numYmd(L.base + L.last);
+    delete bank.retired[id];
     const byCls = {};
     for (let i = 0; i <= L.last; i++) {
       const d = L.base + i;

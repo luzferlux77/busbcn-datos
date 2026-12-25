@@ -81,11 +81,15 @@ jobs:
           rm -rf site/data
           mkdir -p site/data/lines
           base=https://luzferlux77.github.io/busbcn-datos/data
-          curl -sfL -o site/data/network.json $base/network.json
-          curl -sfL -o site/data/version.json $base/version.json
+          curl -sfL --retry 4 -o site/data/network.json $base/network.json
+          curl -sfL --retry 4 -o site/data/version.json $base/version.json
           curl -sfL -o site/data/places.json $base/places.json || echo "falta places.json"
           curl -sfL -o site/data/stations.json $base/stations.json || echo "falta stations.json"
-          node -e "const n=require('./site/data/network.json');console.log(Object.keys(n.files||{}).join('\n'))" | while read f; do curl -sfL -o "site/data/lines/$f" "$base/lines/$f" || echo "falta $f"; done
+          # si alguna línea no se puede bajar no se publica nada (sigue lo que hay): antes se publicaba la red con esa línea vacía
+          node -e "const n=require('./site/data/network.json');console.log(Object.keys(n.files||{}).join('\n'))" > lineas.txt
+          faltan=0
+          while read -r f; do curl -sfL --retry 4 -o "site/data/lines/$f" "$base/lines/$f" || { echo "falta $f"; faltan=$((faltan+1)); }; done < lineas.txt
+          if [ "$faltan" -gt 0 ]; then echo "::error::No se han podido bajar $faltan líneas de la red publicada; no se publica nada"; exit 1; fi
           echo "::warning::No se pudo regenerar la red; se publica la anterior con la versión nueva de la app"
 
       - name: Guardar la caché de recorridos ajustados a calles
