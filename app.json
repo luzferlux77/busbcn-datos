@@ -1,8 +1,8 @@
 {
-  "version": "2.13.98",
-  "notes": "Auditoría independiente: en metro la app ya sabe que has subido y te avisa para bajar; el planificador no pierde la mejor ruta al medir los caminos a pie; los cortes de festivos se aplican; «Ver dónde viene» sigue tu sentido; y se dice «Final de línea» donde solo se baja.",
+  "version": "2.13.99",
+  "notes": "De madrugada, «¿Cómo llego?» y «Mis trayectos» te dicen cuándo pasa el primer tren o bus en vez de «Sin opciones». Y los avisos para salir ya saben que es festivo: puedes elegir si también quieres que suenen esos días.",
   "native": 2,
-  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.98/busbcn-web-2.13.98.zip",
-  "checksum": "a3df400aafb307a24cf28169729525039c7238db012b1b76bf7c8761796e4106",
-  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.98/BusMet-v2.13.98.apk"
+  "bundle": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.99/busbcn-web-2.13.99.zip",
+  "checksum": "4304e5d3c673eb6a893bb336dddd90fb17cd7a9493f9c33f07b3e7ce0d2b7eb8",
+  "apk": "https://github.com/luzferlux77/busbcn-datos/releases/download/v2.13.99/BusMet-v2.13.99.apk"
 }
