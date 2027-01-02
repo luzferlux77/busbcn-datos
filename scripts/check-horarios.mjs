@@ -3,7 +3,7 @@
 //   node scripts/check-horarios.mjs [AAAAMMDD ...] [--data=public/data] [--feeds=tmb,amb,metro,tram,renfe,fgc]
 //
 // Lee los GTFS de .cache/ (los descarga build-data) con un lector propio, independiente del de build-data, y
-// calcula para cada línea y parada las salidas «de verdad» en varias franjas del día. Las de la app salen del motor
+// calcula para cada línea y parada las salidas «de verdad» del día entero. Las de la app salen del motor
 // de horarios (src/timetable.ts) con los ficheros de public/data. Solo cuenta las paradas con hora publicada en el
 // GTFS (TMB solo publica la de algunas paradas: el resto la interpola la app y no hay con qué compararla).
 // Termina con código 1 si hay diferencias por encima del umbral (sirve de prueba antes de publicar).
@@ -11,7 +11,7 @@
 // También corre cada noche en el repositorio de datos (GitHub), después de regenerar la red: allí no hay código de
 // la app ni vite, así que usa la copia del motor que deja `npm run release` en scripts/engine/. Los GTFS se leen de
 // CACHE_DIR si está definida.
-import { isHolidayAll } from './calendario.mjs';
+import { isHolidayAll, loadBank, lostLines } from './calendario.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -130,14 +130,10 @@ if (existsSync(join(ROOT, 'src', 'timetable.ts'))) {
   TT = await vite.ssrLoadModule('/src/timetable.ts');
 } else TT = await import(new URL('./engine/timetable.mjs', import.meta.url).href);
 
-// franjas (minutos desde la medianoche del día consultado): madrugada que cruza la medianoche incluida
-const WINDOWS = [
-  [5 * 60, 10 * 60],
-  [13 * 60, 15 * 60],
-  [17 * 60, 20 * 60],
-  [22 * 60 + 30, 26 * 60 + 30],
-];
-const inWin = (m) => WINDOWS.some(([a, b]) => m >= a && m < b);
+// el día entero, de las 2:30 a las 2:30 del siguiente: así la madrugada que cruza la medianoche se mira seguida y sin
+// contar nada dos veces (antes, solo cuatro franjas: a mediodía o a media tarde un fallo no se habría visto)
+const DAY_FROM = 150, DAY_TO = DAY_FROM + 1440;
+const inWin = (m) => m >= DAY_FROM && m < DAY_TO;
 
 /** ¿es estimado el horario de la línea ese día (número de día)? */
 function estimated(lineId, day) {
@@ -390,6 +386,49 @@ for (const ymd of dates) {
     bad += near.length;
   }
   console.log(`Cobertura: ${per.size} redes miradas día a día`);
+
+  // y línea a línea: el total de la red no delata que a una le falte el festivo entero o un sentido. Solo autobuses: en
+  // los trenes, menos servicio suele ser una obra. Lo que falle aquí en las dos próximas semanas no se publica
+  const sunday = (d) => wdOf(d) === 0;
+  const wdOf = (d) => new Date(d * 86400000).getUTCDay();
+  const broken = [], quiet = [];
+  for (const [id, , short] of net.lines) {
+    const d = lineJson(id);
+    if (!d?.cal?.svc?.length || id.endsWith('-BUS')) continue;
+    const b = dayNum(d.cal.base), len = Math.max(...d.cal.svc.map((m) => m.length));
+    const dirs = {};
+    for (const p of d.patterns) {
+      const n = (dirs[p.d] ??= new Array(len).fill(0));
+      for (let i = 0; i < len; i++) n[i] += TT.tripsOn(p, d.cal, b + i).length;
+    }
+    const total = Array.from({ length: len }, (_, i) => Object.values(dirs).reduce((x, n) => x + n[i], 0));
+    const from = Math.max(0, today - b);
+    if (!total.slice(from, from + 7).some(Boolean)) quiet.push(short);
+    if (!/^[at]:/.test(id)) continue;
+    const days = total.map((_, i) => i);
+    for (let i = from; i < Math.min(len, from + 14); i++) {
+      const day = b + i, party = isHolidayAll(day) && !sunday(day);
+      const around = days.filter((k) => sunday(b + k) && Math.abs(k - i) <= 7);
+      if (party && !total[i] && !/(1225|0101)$/.test(numYmd(day)) && around.length && around.every((k) => total[k])) broken.push(`${short} vacía el festivo ${numYmd(day)}`);
+      if (party && total[i] && !days.some((k) => total[k] && !(isHolidayAll(b + k) && !sunday(b + k)))) broken.push(`${short} solo sale en festivos (${numYmd(day)})`);
+      if (party || !total[i]) continue;
+      const same = days.filter((k) => wdOf(b + k) === wdOf(day) && !isHolidayAll(b + k));
+      const best = same.reduce((x, k) => (total[k] > total[x] ? k : x), i);
+      for (const [k, n] of Object.entries(dirs)) {
+        const o = Object.entries(dirs).find(([x, m]) => x !== k && m[best] > 0)?.[1];
+        if (!o || n[best] < 0.5 * o[best]) continue;
+        const back = o[i] / o[best];
+        if (n[i] < 0.4 * n[best] && back >= 0.8 && back <= 1.3) broken.push(`${short} casi sin buses en un sentido el ${numYmd(day)} (${n[i]} de ${n[best]})`);
+      }
+    }
+  }
+  if (broken.length) console.log(`❌ líneas con el horario mal: ${broken.slice(0, 12).join(' · ')}${broken.length > 12 ? ` y ${broken.length - 12} más` : ''}`);
+  bad += broken.length;
+  // líneas de siempre que han desaparecido de la red: aviso (puede que las hayan retirado)
+  const lost = lostLines(loadBank(join(CACHE, 'banco.zip')), new Set(net.lines.map((l) => l[0])), numYmd(today));
+  if (lost.length) console.log(`⚠️  líneas de siempre que ya no están en la red: ${lost.map((x) => x.id).join(', ')}`);
+  if (quiet.length) console.log(`   sin ningún viaje en los próximos 7 días: ${quiet.join(', ')}`);
+  console.log(`Cobertura: ${net.lines.length} líneas miradas una a una`);
 }
 
 const pct = (x) => ((100 * x) / Math.max(1, total.ref)).toFixed(2) + '%';

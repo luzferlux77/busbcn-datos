@@ -4,6 +4,10 @@
 // - Trambesòs: se acaba el 15-1, cinco días antes que el Trambaix;
 // - Aerobús, N5, B82 y el funicular de Vallvidrera: se cortan el 31-12, el límite del fichero de ese año;
 // - AMB: el 1 y el 6 de enero como laborables corrientes (casi el doble de buses de los que salen un festivo).
+// Y visto el 2-1-2027, ya en líneas sueltas (el total de la red no lo delata; contrastado con sus horarios en PDF):
+// - B31, B32, B7, SB3, CV1-CV3 y la 102, vacías el 6 de enero aunque circulan «dissabte i festiu tot l'any»;
+// - CV1: un sentido entero sin buses los laborables desde el 8 de enero; PR2: los sábados, 9 viajes de 62;
+// - PR3 (línea de playa, de junio a septiembre): circulando solo el 1 y el 6 de enero.
 //
 // Aquí se hace dos cosas con los ficheros de línea ya generados:
 // 1. `learn`: guarda en el «banco» el último horario oficial bueno de cada línea para cada tipo de día (lunes…
@@ -29,6 +33,8 @@ const BUSY = 1.5;
 const CUT_DAYS = 45;
 /** un horario del banco más viejo que esto ya no se usa */
 const BANK_DAYS = 200;
+/** los fallos de una línea suelta solo se buscan en los buses: en los trenes, menos servicio suele ser una obra */
+const BUS = new Set(['a:', 't:']);
 
 /** domingo de Pascua (número de día) */
 function easter(y) {
@@ -88,6 +94,16 @@ export function countDays(j) {
   return n;
 }
 
+/** lo mismo, por sentidos: { sentido: [viajes de cada día] } */
+function countDirs(j) {
+  const out = {}, len = lineLen(j);
+  for (const p of j.patterns) {
+    const n = (out[p.d] ??= new Array(len).fill(0));
+    for (const g of p.t ?? []) for (let i = 0; i < len; i++) if (j.cal.svc[g[0]]?.[i] === '1' && j.cal.est?.[i] !== '1') n[i] += g.length - 1;
+  }
+  return out;
+}
+
 /** el horario de la línea el día `i`, suelto: por recorrido, sus viajes [salida, perfil, espera, avisos, id] */
 function takeDay(j, i) {
   const out = [];
@@ -123,7 +139,8 @@ function addService(j, day, mask, hasStop) {
         const cut = (a) => (Array.isArray(a) ? keep.map((k) => a[k]) : a);
         src = { ...src, s: cut(src.s), o: cut(src.o), trips: src.trips.map(([m, pr, w, f, id]) => [m, cut(pr), cut(w), cut(f), id]) };
       }
-      target = { d: src.d, h: src.h, m: 0, n: 0, s: src.s, p: src.p, o: src.o, t: [] };
+      const main = !j.patterns.some((p) => p.d === src.d); // el primero de su sentido es el principal
+      target = { d: src.d, h: src.h, m: main ? 1 : 0, n: main ? src.trips.length : 0, s: src.s, p: src.p, o: src.o, t: [] };
       j.patterns.push(target);
       for (const c of src.s) newStops.add(c);
     }
@@ -255,6 +272,19 @@ export function goneLines(bank, have, today) {
   return [...by.values()].filter((g) => g.gone.length).map((g) => ({ ...g, tooMany: g.gone.length > Math.max(1, Math.round(g.known * 0.05)) }));
 }
 
+/** de las de siempre: se la ha visto circular casi todos los días de la semana (no es una lanzadera de unas fiestas) */
+const isSteady = (e) => ['0', '1', '2', '3', '4', '5', '6'].filter((c) => e?.cls[c]?.k >= 0).length >= 5;
+
+/**
+ * Líneas de siempre cuyo horario se acabó hace poco y que el fichero ya no trae (no están en `have`): el funicular de
+ * Vallvidrera, cada cambio de año. Devuelve sus paradas; quien llama comprueba que el operador la sigue anunciando.
+ */
+export function lostLines(bank, have, today) {
+  return Object.entries(bank.lines)
+    .filter(([id, e]) => !have.has(id) && !bank.retired[id] && e.last < today && dayNum(today) - dayNum(e.last) <= CUT_DAYS && isSteady(e))
+    .map(([id, e]) => ({ id, stops: [...new Set(e.pats.flatMap((p) => p.s))] }));
+}
+
 /** esas líneas ya no existen: se dejan de echar en falta (si vuelven, se aprenden otra vez) */
 export function retire(bank, ids, day) {
   for (const id of ids) bank.retired[id] = day;
@@ -294,7 +324,82 @@ export function analyse(items, bank) {
     g.hole = g.n.map((x, i) => x < HOLE * g.expected[i]);
     g.last = g.n.findLastIndex((x, i) => x > 0 && !g.hole[i]);
   }
+  for (const it of items) {
+    const L = lines.get(it.id);
+    L.bad = BUS.has(it.group) ? badDays(it.json, L, groups.get(it.group), bank.lines[it.id]) : new Map();
+  }
   return { groups, lines };
+}
+
+/**
+ * Días en que el fichero trae mal UNA línea, aunque el total de la red parezca normal. Devuelve por día qué hacer:
+ * un día de este fichero (`own`) o del banco (`bank`) del que copiar, o 'none' (ese día no circula).
+ * - festivo sin buses en una línea que sale todos los domingos: el horario de festivo o, si no se sabe, el de domingo;
+ * - línea que solo saldría en festivos entre semana, y ningún domingo ni ningún otro día: no circula (es de temporada);
+ * - un sentido casi vacío con el otro como siempre: los buses que van tienen que volver;
+ * - laborable o sábado con menos de la mitad de viajes que un domingo, cuando antes tenía al menos esos.
+ */
+function badDays(json, L, g, e) {
+  const bad = new Map();
+  const day = (i) => L.base + i, cls = (i) => dayClass(day(i));
+  const ok = (i) => i <= L.last && !g.hole[i] && !g.wrong[i];
+  const idx = L.n.map((_, i) => i);
+  const sundays = idx.filter((i) => ok(i) && cls(i) === '0');
+  const sunday = median(sundays.map((i) => L.n[i]));
+  const near = (days, i) => days.reduce((a, b) => (a === undefined || Math.abs(b - i) < Math.abs(a - i) ? b : a), undefined);
+
+  const running = idx.filter((i) => L.n[i] > 0);
+  const phantom = running.length > 0 && idx.filter((i) => cls(i) === '0' && !g.hole[i]).length >= 4 && running.every((i) => cls(i) === 'F' && (day(i) + 4) % 7 !== 0);
+  if (phantom) for (const i of running) bad.set(i, 'none');
+
+  // festivos olvidados. El 25 de diciembre y el 1 de enero hay líneas que no salen a propósito: si en otro festivo sí
+  // se le han visto buses, se respeta
+  const party = idx.filter((i) => ok(i) && isHolidayAll(day(i)) && (day(i) + 4) % 7 !== 0);
+  const special = (i) => /(1225|0101)$/.test(numYmd(day(i)));
+  const others = party.filter((i) => L.n[i] > 0 && !special(i));
+  if (!phantom && sundays.length)
+    for (const i of party) {
+      if (L.n[i] > 0 || (special(i) && others.length)) continue;
+      const around = sundays.filter((k) => Math.abs(k - i) <= 7);
+      if (!around.length || !around.every((k) => L.n[k] > 0)) continue; // tampoco sale esos domingos: está parada
+      bad.set(i, { own: near(others.length ? others : party.filter((k) => L.n[k] > 0), i) ?? near(around, i) });
+    }
+
+  // días a medias: contra el día más completo de su tipo, en este fichero o en el banco. Los laborables también
+  // valen unos por otros (si todos los viernes vienen mal, no hay ninguno bueno con el que comparar)
+  const dirs = countDirs(json), keys = Object.keys(dirs);
+  const models = new Map(); // tipo de día → [{ n: viajes por sentido, total, own | bank, at }]
+  for (const c of ['1', '2', '3', '4', '5', '6']) {
+    const list = [], days = idx.filter((i) => ok(i) && cls(i) === c && !isEve(day(i)) && L.n[i] > 0);
+    if (days.length) {
+      const best = days.reduce((a, b) => (L.n[b] > L.n[a] ? b : a));
+      list.push({ n: Object.fromEntries(keys.map((k) => [k, dirs[k][best]])), total: L.n[best], own: best });
+    }
+    const b = e?.cls[c];
+    if (b?.k >= 0) {
+      const n = e.scheds[b.k].reduce((o, [pi, t]) => ((o[e.pats[pi].d] = (o[e.pats[pi].d] ?? 0) + t.length), o), {});
+      list.push({ n, total: Object.values(n).reduce((x, y) => x + y, 0), bank: b.k, at: dayNum(b.at) });
+    }
+    models.set(c, list);
+  }
+  const broken = (i, { n, total }) => {
+    const lost = keys.some((k) => {
+      const other = keys.find((x) => x !== k && (n[x] ?? 0) > 0);
+      if (!other || (n[k] ?? 0) < 0.5 * n[other]) return false;
+      const back = dirs[other][i] / n[other];
+      return dirs[k][i] < HOLE * n[k] && back >= 0.8 && back <= 1.3;
+    });
+    return lost || (sunday > 0 && total >= sunday && L.n[i] < 0.5 * sunday);
+  };
+  for (const i of idx) {
+    const c = cls(i);
+    if (!ok(i) || !models.has(c) || !(L.n[i] > 0)) continue;
+    const ref = [c, ...(c === '6' ? [] : LIKE[c])]
+      .flatMap((x) => models.get(x))
+      .find((m) => m.own !== i && (m.at === undefined || day(i) - m.at <= CUT_DAYS) && broken(i, m));
+    if (ref) bad.set(i, ref.own !== undefined ? { own: ref.own } : { bank: ref.bank });
+  }
+  return bad;
 }
 
 /** guarda en el banco lo que este fichero trae bien */
@@ -318,12 +423,15 @@ export function learn(items, bank, an = analyse(items, bank)) {
     const byCls = {};
     for (let i = 0; i <= L.last; i++) {
       const d = L.base + i;
-      if (!g.hole[i] && !g.wrong[i] && !isEve(d)) (byCls[dayClass(d)] ??= []).push(i);
+      if (!g.hole[i] && !g.wrong[i] && !L.bad.has(i) && !isEve(d)) (byCls[dayClass(d)] ??= []).push(i);
     }
     for (const [c, days] of Object.entries(byCls)) {
       const run = days.filter((i) => L.n[i] > 0);
-      const i = run[0] ?? days[0];
-      e.cls[c] = { at: numYmd(L.base + i), n: run.length, k: run.length ? storeDay(e, takeDay(json, i)) : -1 };
+      const i = run[0] ?? days[0], old = e.cls[c];
+      // `n`: cuántos días así se le han visto circular. Los que van saliendo de la ventana también cuentan: si no, una
+      // línea de toda la vida parecía una lanzadera de dos días en cuanto su fichero se acababa
+      const seen = run.length && old?.k >= 0 && L.base + i - dayNum(old.at) <= CUT_DAYS ? Math.max(old.n, run.length) : run.length;
+      e.cls[c] = { at: numYmd(L.base + i), n: seen, k: run.length ? storeDay(e, takeDay(json, i)) : -1 };
     }
     compact(e);
   }
@@ -338,7 +446,7 @@ export function learn(items, bank, an = analyse(items, bank)) {
  * `replaced(id, día)`: ese día la sustituyen buses (vía cortada): no se alarga con su horario de antes.
  */
 export function repair(items, bank, { hasStop = () => true, onStops = () => {}, replaced = () => false, an = analyse(items, bank) } = {}) {
-  const report = { days: new Map(), holidays: new Map(), cut: new Map(), unfilled: new Map(), lines: 0 };
+  const report = { days: new Map(), holidays: new Map(), cut: new Map(), bad: new Map(), unfilled: new Map(), lines: 0 };
   const note = (map, k, v) => (map.has(k) || map.set(k, new Set()), map.get(k).add(v));
   for (const { id, json } of items) {
     const L = an.lines.get(id), g = an.groups.get(L.group), e = bank.lines[id];
@@ -347,10 +455,11 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
     // ¿la línea se corta mientras las demás de su red siguen?
     const cut = lastDay < L.base + g.last - 6;
     const daysRun = L.n.filter(Boolean).length;
+    const steady = isSteady(e);
     const own = {}; // tipo de día → días de este fichero en que se sabe qué hace la línea
     for (let i = 0; i < L.n.length; i++) {
       const d = L.base + i;
-      if (d <= lastDay && !g.hole[i] && !g.wrong[i] && !isEve(d)) (own[dayClass(d)] ??= []).push(i);
+      if (d <= lastDay && !g.hole[i] && !g.wrong[i] && !L.bad.has(i) && !isEve(d)) (own[dayClass(d)] ??= []).push(i);
     }
     /** de dónde sacar un día de tipo `c`: día de este fichero, horario del banco, 'none' (ese día no circula) o null */
     const donor = (c, i) => {
@@ -358,7 +467,7 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
       const run = days.filter((k) => L.n[k] > 0);
       if (run.length) {
         const prev = run.filter((k) => k < i);
-        return { own: prev.length ? prev.at(-1) : run[0], n: run.length };
+        return { own: prev.length ? prev.at(-1) : run[0], n: Math.max(run.length, e?.cls[c]?.k >= 0 ? e.cls[c].n : 0) };
       }
       const b = e?.cls[c];
       const fresh = b && L.base + i - dayNum(b.at) <= BANK_DAYS;
@@ -373,6 +482,17 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
     for (let i = 0; i < len; i++) {
       const d = L.base + i, c = dayClass(d);
       const wrong = g.wrong[i] && L.n[i] > 0;
+      const fix = L.bad.get(i);
+      if (fix) {
+        // esa línea viene mal ese día: fuera lo que traiga y, si circula, el horario bueno más parecido
+        for (const m of masks) m[i] = '0';
+        est[i] = '1';
+        note(report.bad, id, numYmd(d));
+        if (fix === 'none') continue;
+        if (fix.own !== undefined) official.forEach((m, si) => m[fix.own] === '1' && (masks[si][i] = '1'));
+        else fromBank.set(fix.bank, [...(fromBank.get(fix.bank) ?? []), i]);
+        continue;
+      }
       if (L.n[i] > 0 && !wrong) continue; // con horario oficial no se toca
       const inHole = g.hole[i];
       if (!inHole && !wrong && !(cut && d > lastDay)) continue;
@@ -395,7 +515,7 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
         continue;
       }
       // una línea que se corta solo se mantiene si era regular (no un lanzadera de dos días de fiestas)
-      if (cut && !inHole && daysRun < 8 && !(from.n >= 2 && c !== 'F')) continue;
+      if (cut && !inHole && !steady && daysRun < 8 && !(from.n >= 2 && c !== 'F')) continue;
       if (cut && !inHole) note(report.cut, id, numYmd(d));
       else note(report.days, L.group, numYmd(d));
       est[i] = '1';
@@ -407,7 +527,7 @@ export function repair(items, bank, { hasStop = () => true, onStops = () => {}, 
     for (const [k, days] of fromBank) {
       const mask = Array.from({ length: len }, (_, i) => (days.includes(i) ? '1' : '0')).join('');
       const { added, newStops } = addService(json, loadDay(e, k), mask, hasStop);
-      if (!added) for (const i of days) est[i] = '0';
+      if (!added) for (const i of days) if (!L.bad.has(i)) est[i] = '0';
       if (newStops.size) onStops(id, newStops);
     }
     if (est.includes('1')) {

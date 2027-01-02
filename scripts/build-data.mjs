@@ -3,7 +3,7 @@
 // Variables opcionales: TMB_APP_ID / TMB_APP_KEY (descarga el GTFS oficial de TMB
 // en lugar del espejo público de Mobility Database).
 import { railLanes } from './rail-lanes.mjs';
-import { analyse, emptyBank, goneLines, learn, loadBank, numYmd, repair, retire, saveBank, showDays } from './calendario.mjs';
+import { analyse, emptyBank, goneLines, learn, loadBank, lostLines, numYmd, repair, retire, saveBank, showDays } from './calendario.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -575,6 +575,7 @@ function processFeed(zip, op, opt = {}) {
     });
   }
 
+  const named = new Map(routes); // todas las que anuncia el operador, también las que no traen ningún viaje
   const stopsById = new Map();
   const stations = [];
   const parents = new Map();
@@ -753,7 +754,7 @@ function processFeed(zip, op, opt = {}) {
   const transfers = [...rows(zip, 'transfers.txt')]
     .filter((t) => t.transfer_type === '2' && +t.min_transfer_time >= 0 && t.min_transfer_time !== '' && !t.from_route_id && !t.to_route_id && !t.from_trip_id && !t.to_trip_id)
     .map((t) => [t.from_stop_id, t.to_stop_id, +t.min_transfer_time]);
-  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, stopsById, trips, tripSvc, tripStart, tripTimes, freq, patternCount, patternStops, stopRoutes, shapes, transfers, svcMasks: serviceMasks(zip, CAL) };
+  return { op, mode, P, bit, match, sig, bbox, tripIds, stations, routes, named, stopsById, trips, tripSvc, tripStart, tripTimes, freq, patternCount, patternStops, stopRoutes, shapes, transfers, svcMasks: serviceMasks(zip, CAL) };
 }
 
 const CAL = calendarWindow();
@@ -1241,6 +1242,26 @@ async function main() {
   // --- Días sin servicio que los ficheros oficiales traen por error: se rellenan y se marcan (calendario.mjs) ---
   const bankFile = join(CACHE, 'banco.zip');
   const bank = loadBank(bankFile, join(import.meta.dirname, '..', 'seed', 'banco.zip'));
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  // línea de siempre que el operador sigue anunciando, pero sin ningún viaje (el fichero de FGC trae el funicular de
+  // Vallvidrera solo hasta fin de año): vuelve vacía, con sus paradas, y más abajo se rellena con lo del banco
+  const back = [];
+  for (const { id, stops: codes } of lostLines(bank, new Set(pending.map((x) => x.id)), today)) {
+    const feed = FEEDS.find((f) => id.startsWith(f.P)), route = feed?.named.get(id.slice(feed.P.length));
+    if (!route || id.endsWith(ROAD)) continue;
+    for (const s of feed.stopsById.values()) {
+      if (!codes.includes(s.code) || stops.has(s.code) || s.out) continue;
+      stops.set(s.code, { code: s.code, name: s.name, lat: s.lat, lon: s.lon, ops: feed.bit, lines: new Set(), platforms: new Set() });
+    }
+    if (codes.filter((c) => stops.has(c)).length < 2) continue;
+    const li = lines.length;
+    lines.push(route);
+    lineIdx.set(id, li);
+    const item = { id, group: feed.P, json: { id, patterns: [], cal: { base: CAL.base, svc: ['0'.repeat(CAL.days.length)] } }, name: `${id.replace(':', '_').replace(/[^\w.-]/g, '_')}.json`, li };
+    pending.push(item);
+    back.push([item, feed]);
+    console.log(`🩹 ${id} ${route.short}: anunciada sin ningún viaje en el fichero oficial; se mantiene con su último horario`);
+  }
   // los buses que sustituyen a un tren duran lo que diga el operador: no se guardan en el banco ni se alargan, y
   // donde circulan ellos no se rellena el tren (el tramo está cortado de verdad, no es un fallo del fichero)
   const regular = pending.filter((x) => !x.id.endsWith(ROAD)), byRoad = pending.filter((x) => x.id.endsWith(ROAD));
@@ -1254,7 +1275,6 @@ async function main() {
   }
   // líneas que tenían horario y hoy no vienen. Alguna puede retirarse; muchas a la vez es un fichero incompleto: no se
   // publica (sigue la red de ayer y salta el aviso). Si a los 3 días sigue igual, es que las han quitado de verdad
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   for (const { group, known, gone, tooMany } of goneLines(bank, new Set(regular.filter((x) => an.lines.get(x.id).last >= 0).map((x) => x.id)), today)) {
     const text = `${group} ya no trae ${gone.length} de las ${known} líneas que tenían horario: ${gone.join(', ')}`;
     if (tooMany) {
@@ -1277,9 +1297,10 @@ async function main() {
       for (const c of codes) stops.get(c)?.lines.add(li);
     },
   });
-  for (const [t, m] of [['Días que faltaban', fixed.days], ['Festivos que venían como laborables', fixed.holidays], ['Líneas que se cortaban', fixed.cut]])
+  for (const [t, m] of [['Días que faltaban', fixed.days], ['Festivos que venían como laborables', fixed.holidays], ['Líneas que se cortaban', fixed.cut], ['Líneas mal en el fichero', fixed.bad]])
     for (const [k, d] of m) console.log(`🩹 ${t} · ${k} ${lines.find((l) => l.id === k)?.short ?? ''}: ${showDays(d)} (horario estimado)`);
   for (const [k, d] of fixed.unfilled) console.warn(`   ⚠️ ${k} sin horario y sin nada con que rellenarlo: ${showDays(d)}`);
+  for (const [{ json, li }, feed] of back) if (feed.mode !== 'bus') for (const p of json.patterns) if (p.m) rail.push([li, p.p]);
   saveBank(bank, bankFile);
   const estBy = new Map(); // días estimados → líneas
   for (const { json, name, li } of pending) {
